@@ -6,6 +6,8 @@
   const PROPERTIES = BOOT.properties;
   const PRESETS = BOOT.presets;
   const REFERENCES = BOOT.references;
+  const PROP_SOURCES = BOOT.propertySources || {};
+  const REF_BY_ID = Object.fromEntries(REFERENCES.map((r) => [r.id, r]));
 
   const BY_Z = Object.fromEntries(ELEMENTS.map((e) => [e.z, e]));
   const PROP_BY_KEY = Object.fromEntries(PROPERTIES.map((p) => [p.key, p]));
@@ -37,19 +39,31 @@
     "#0D9488", "#7C3AED", "#CA8A04", "#0284C7", "#475569",
   ];
 
+  // In standalone browser / GitHub Pages mode, restore session from localStorage
+  const IS_NATIVE_SHELL = Boolean(window.webkit?.messageHandlers?.litept || window.pywebview?.api);
+  let INIT_SETTINGS = { ...BOOT.settings };
+  if (!IS_NATIVE_SHELL) {
+    try {
+      const saved = JSON.parse(localStorage.getItem("litept_settings") || "null");
+      if (saved && typeof saved === "object") INIT_SETTINGS = { ...INIT_SETTINGS, ...saved };
+    } catch (_) {}
+  }
+
   // State initialized from persisted settings
   const state = {
-    property: PROP_BY_KEY[BOOT.settings.property] ? BOOT.settings.property : "cohesive_energy",
-    colormap: COLORMAPS[BOOT.settings.colormap] ? BOOT.settings.colormap : "plasma",
-    vizMode: ["heatmap", "balls", "hybrid"].includes(BOOT.settings.vizMode) ? BOOT.settings.vizMode : "heatmap",
-    logScale: Boolean(BOOT.settings.logScale),
-    clipOutliers: Boolean(BOOT.settings.clipOutliers),
-    scopeMode: BOOT.settings.scopeMode === "subset" ? "subset" : "bulk",
-    selectedZs: Array.isArray(BOOT.settings.selectedZs) ? BOOT.settings.selectedZs.filter((z) => BY_Z[z]) : [],
-    inspectedZ: BY_Z[BOOT.settings.inspectedZ] ? BOOT.settings.inspectedZ : 26,
-    sortMode: BOOT.settings.sortMode === "z" ? "z" : "value",
-    themeMode: ["auto", "light", "dark"].includes(BOOT.settings.themeMode) ? BOOT.settings.themeMode : "auto",
-    activeTab: BOOT.settings.activeTab === "inspector" ? "inspector" : "table",
+    property: PROP_BY_KEY[INIT_SETTINGS.property] ? INIT_SETTINGS.property : "ionic_radius",
+    propParams: (INIT_SETTINGS.propParams && typeof INIT_SETTINGS.propParams === "object") ? { ...INIT_SETTINGS.propParams } : {},
+    colormap: COLORMAPS[INIT_SETTINGS.colormap] ? INIT_SETTINGS.colormap : "viridis",
+    vizMode: ["heatmap", "balls", "hybrid"].includes(INIT_SETTINGS.vizMode) ? INIT_SETTINGS.vizMode : "heatmap",
+    logScale: Boolean(INIT_SETTINGS.logScale),
+    clipLow: Math.max(0, Math.min(49, Number(INIT_SETTINGS.clipLow ?? 0))),
+    clipHigh: Math.max(51, Math.min(100, Number(INIT_SETTINGS.clipHigh ?? 100))),
+    scopeMode: INIT_SETTINGS.scopeMode === "subset" ? "subset" : "bulk",
+    selectedZs: Array.isArray(INIT_SETTINGS.selectedZs) ? INIT_SETTINGS.selectedZs.filter((z) => BY_Z[z]) : [],
+    inspectedZ: BY_Z[INIT_SETTINGS.inspectedZ] ? INIT_SETTINGS.inspectedZ : 26,
+    sortMode: INIT_SETTINGS.sortMode === "z" ? "z" : "value",
+    themeMode: ["auto", "light", "dark"].includes(INIT_SETTINGS.themeMode) ? INIT_SETTINGS.themeMode : "auto",
+    activeTab: INIT_SETTINGS.activeTab === "inspector" ? "inspector" : "table",
     tableSortCol: "z",
     tableSortAsc: true,
     hoveredZ: null,
@@ -60,10 +74,12 @@
   function persistSettings() {
     const payload = {
       property: state.property,
+      propParams: state.propParams,
       colormap: state.colormap,
       vizMode: state.vizMode,
       logScale: state.logScale,
-      clipOutliers: state.clipOutliers,
+      clipLow: state.clipLow,
+      clipHigh: state.clipHigh,
       scopeMode: state.scopeMode,
       selectedZs: state.selectedZs,
       inspectedZ: state.inspectedZ,
@@ -162,17 +178,19 @@
     return lum > 0.36 ? "#0F172A" : "#FFFFFF";
   }
 
-  function computeBounds(values, logScale, clipOutliers, symZero) {
+  function computeBounds(values, logScale, clipLow, clipHigh, symZero) {
     let clean = values.filter((v) => v !== null && v !== undefined && !Number.isNaN(Number(v))).map(Number);
     if (logScale) clean = clean.filter((v) => v > 0);
     if (!clean.length) return [null, null];
     clean.sort((a, b) => a - b);
 
+    const loPct = Math.max(0, Math.min(49, Number(clipLow) || 0));
+    const hiPct = Math.max(loPct + 1, Math.min(100, Number(clipHigh) || 100));
     let vmin = clean[0];
     let vmax = clean[clean.length - 1];
-    if (clipOutliers && clean.length >= 10) {
-      vmin = clean[Math.max(0, Math.floor(0.02 * (clean.length - 1)))];
-      vmax = clean[Math.min(clean.length - 1, Math.floor(0.98 * (clean.length - 1)))];
+    if ((loPct > 0 || hiPct < 100) && clean.length >= 4) {
+      vmin = clean[Math.max(0, Math.round((loPct / 100) * (clean.length - 1)))];
+      vmax = clean[Math.min(clean.length - 1, Math.round((hiPct / 100) * (clean.length - 1)))];
     }
     if (symZero && !logScale) {
       const m = Math.max(Math.abs(vmin), Math.abs(vmax));
@@ -237,7 +255,8 @@
   const propSelect = $("prop-select");
   const cmapSelect = $("cmap-select");
   const logChk = $("log-chk");
-  const clipChk = $("clip-chk");
+  const clipLowInput = $("clip-low");
+  const clipHighInput = $("clip-high");
   const searchInput = $("search-input");
   const themeSelect = $("theme-select");
   const ptableGrid = $("ptable-grid");
@@ -260,6 +279,9 @@
   function applyTheme() {
     const isDark = state.themeMode === "dark" || (state.themeMode === "auto" && mqlDark.matches);
     document.documentElement.setAttribute("data-theme", isDark ? "dark" : "light");
+    if (window.webkit?.messageHandlers?.litept) {
+      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "set_theme", dark: isDark }));
+    }
   }
   mqlDark.addEventListener("change", () => {
     if (state.themeMode === "auto") applyTheme();
@@ -276,7 +298,8 @@
     propSelect.innerHTML = "";
     for (const [grp, list] of groups.entries()) {
       const og = document.createElement("optgroup");
-      og.label = grp;
+      // Avoid '&' in optgroup label so WebKitGTK's Pango markup parser never emits a warning
+      og.label = grp.replace(/\s*&\s*/g, " / ");
       for (const p of list) {
         const opt = document.createElement("option");
         opt.value = p.key;
@@ -298,7 +321,8 @@
     cmapSelect.value = state.colormap;
 
     logChk.checked = state.logScale;
-    clipChk.checked = state.clipOutliers;
+    clipLowInput.value = state.clipLow;
+    clipHighInput.value = state.clipHigh;
     themeSelect.value = state.themeMode;
 
     // Preset chips
@@ -351,17 +375,47 @@
       ptableGrid.appendChild(tile);
     }
 
-    // Populate Sources Modal
-    const body = $("sources-body");
-    body.innerHTML = REFERENCES.map((r) => `
-      <div class="ref-item">
+    statusMeta.textContent = `LitePT v${BOOT.version} · ${ELEMENTS.length} elements · ${PROPERTIES.length} properties`;
+  }
+
+  function getCurrentPropertyRefs() {
+    const prop = currentProp();
+    let lookupKey = prop.key;
+    if (prop.param_kind === "variant" && prop.params?.length) {
+      const pvals = getPropParams(prop);
+      const vkey = pvals[prop.params[0].id];
+      if (PROP_SOURCES[vkey]) lookupKey = vkey;
+    }
+    const ids = PROP_SOURCES[lookupKey] || PROP_SOURCES[prop.key] || ["mendeleev"];
+    return ids.map((id) => REF_BY_ID[id]).filter(Boolean);
+  }
+
+  function renderSourcesModal() {
+    const prop = currentProp();
+    const activeRefs = getCurrentPropertyRefs();
+    const activeIds = new Set(activeRefs.map((r) => r.id));
+    const otherRefs = REFERENCES.filter((r) => !activeIds.has(r.id));
+    const propLabel = `${prop.short}${activeParamSubtitle(prop)}`;
+
+    const renderCard = (r, isActive) => `
+      <div class="ref-item${isActive ? " active-ref" : ""}">
         <div class="ref-cat">${escapeHtml(r.category)}</div>
         <div class="ref-title">${escapeHtml(r.title)}</div>
         <div class="ref-cite">${escapeHtml(r.citation)}</div>
         <div class="ref-cov"><strong>Covers:</strong> ${escapeHtml(r.coverage)}</div>
         <a class="ref-link" href="#" data-url="${escapeHtml(r.url)}">${escapeHtml(r.url)} ↗</a>
+      </div>`;
+
+    const body = $("sources-body");
+    body.innerHTML = `
+      <div class="ref-section-hdr primary">
+        <span>Currently Viewing: ${escapeHtml(propLabel)}</span>
+        <button type="button" id="copy-active-cite-btn" class="btn small">Copy This Citation</button>
       </div>
-    `).join("");
+      ${activeRefs.map((r) => renderCard(r, true)).join("")}
+      <div class="ref-section-hdr">All Dataset References (${REFERENCES.length})</div>
+      ${otherRefs.map((r) => renderCard(r, false)).join("")}
+    `;
 
     body.querySelectorAll(".ref-link").forEach((a) => {
       a.addEventListener("click", (ev) => {
@@ -370,7 +424,13 @@
       });
     });
 
-    statusMeta.textContent = `LitePT v${BOOT.version} · ${ELEMENTS.length} elements · ${PROPERTIES.length} properties`;
+    const copyActiveBtn = $("copy-active-cite-btn");
+    if (copyActiveBtn) {
+      copyActiveBtn.addEventListener("click", () => {
+        const txt = activeRefs.map((r) => `${r.citation} (${r.url})`).join("\n");
+        nativeCopy(txt, `Copied citation for ${propLabel}.`);
+      });
+    }
   }
 
   function escapeHtml(str) {
@@ -382,25 +442,168 @@
     return PROP_BY_KEY[state.property] || PROPERTIES[0];
   }
 
+  const ANION_ZS = new Set([1, 6, 7, 8, 9, 15, 16, 17, 34, 35, 52, 53]);
+
+  function getPropParams(prop) {
+    const saved = state.propParams[prop.key] || {};
+    const out = {};
+    for (const pdef of prop.params || []) {
+      const val = saved[pdef.id];
+      const valid = pdef.options.some((o) => o.value === val);
+      out[pdef.id] = valid ? val : pdef.default;
+    }
+    return out;
+  }
+
+  function resolveValue(elem, prop) {
+    if (!prop.params || !prop.params.length) {
+      return { value: elem[prop.key], meta: "" };
+    }
+    const pvals = getPropParams(prop);
+    if (prop.param_kind === "variant") {
+      const vkey = pvals[prop.params[0].id];
+      return { value: elem[vkey], meta: "" };
+    }
+    if (prop.param_kind === "ionic") {
+      const { kind, coord, charge, spin } = pvals;
+      const valIdx = kind === "crystal" ? 4 : 3;
+      if (kind === "ionic" && coord === "auto" && charge === "common" && spin === "HS") {
+        return { value: elem.ionic_radius ?? null, meta: elem.ionic_radius_state || "" };
+      }
+      const rows = elem.ionic_radii;
+      if (!Array.isArray(rows) || !rows.length) return { value: null, meta: "" };
+      let cand = rows.filter((r) => r[valIdx] !== null && r[valIdx] !== undefined);
+      if (charge !== "common") {
+        const targetChg = Number(charge);
+        cand = cand.filter((r) => r[0] === targetChg);
+      }
+      if (coord !== "auto") {
+        cand = cand.filter((r) => r[1] === coord);
+      }
+      if (!cand.length) return { value: null, meta: "" };
+      const spinPref = cand.filter((r) => r[2] === spin || r[2] === "");
+      if (spinPref.length) cand = spinPref;
+      if (charge === "common" && ANION_ZS.has(elem.z)) {
+        const anions = cand.filter((r) => r[0] < 0);
+        if (anions.length) cand = anions;
+      }
+      const score = (r) => {
+        const isVi = r[1] === "VI" ? 0 : (["IV", "VIII"].includes(r[1]) ? 1 : 2);
+        const rel = r[5] ? 0 : 1;
+        const sp = r[2] === spin ? 0 : (r[2] === "" ? 1 : 2);
+        const absChg = Math.abs(r[0]);
+        return isVi * 10000 + rel * 1000 + sp * 100 + absChg;
+      };
+      let best = cand[0];
+      let bestScore = score(best);
+      for (let i = 1; i < cand.length; i++) {
+        const sc = score(cand[i]);
+        if (sc < bestScore) { best = cand[i]; bestScore = sc; }
+      }
+      const chgStr = best[0] >= 0 ? `+${best[0]}` : String(best[0]);
+      const spStr = best[2] ? ` ${best[2]}` : "";
+      return { value: best[valIdx], meta: `${chgStr} (${best[1]}${spStr})` };
+    }
+    if (prop.key === "std_reduction_potential") {
+      return { value: elem[prop.key], meta: elem.redox_couple || "" };
+    }
+    if (prop.key === "nmr_active") {
+      return { value: elem[prop.key], meta: elem.nmr_isotope || "" };
+    }
+    return { value: elem[prop.key], meta: "" };
+  }
+
+  function activeParamSubtitle(prop) {
+    if (!prop.params || !prop.params.length) return "";
+    const pvals = getPropParams(prop);
+    if (prop.param_kind === "variant") {
+      const pdef = prop.params[0];
+      const opt = pdef.options.find((o) => o.value === pvals[pdef.id]);
+      return opt ? ` · ${opt.label}` : "";
+    }
+    if (prop.param_kind === "ionic") {
+      const parts = [];
+      if (pvals.kind === "crystal") parts.push("Crystal");
+      if (pvals.coord !== "auto") parts.push(`CN=${pvals.coord}`);
+      if (pvals.charge !== "common") parts.push(`q=${pvals.charge}`);
+      if (pvals.spin !== "HS") parts.push(pvals.spin);
+      return parts.length ? ` · ${parts.join(", ")}` : "";
+    }
+    return "";
+  }
+
+  function renderParamControls(prop) {
+    const host = $("param-controls");
+    if (!prop.params || !prop.params.length) {
+      host.classList.add("hidden");
+      host.innerHTML = "";
+      return;
+    }
+    const pvals = getPropParams(prop);
+    host.classList.remove("hidden");
+    host.innerHTML = "";
+    for (const pdef of prop.params) {
+      const wrap = document.createElement("div");
+      wrap.className = "param-item";
+      const lbl = document.createElement("label");
+      lbl.className = "param-label";
+      lbl.textContent = pdef.label;
+      const sel = document.createElement("select");
+      sel.className = "select param-select";
+      for (const opt of pdef.options) {
+        const o = document.createElement("option");
+        o.value = opt.value;
+        o.textContent = opt.label;
+        sel.appendChild(o);
+      }
+      sel.value = pvals[pdef.id];
+      sel.addEventListener("change", () => {
+        if (!state.propParams[prop.key]) state.propParams[prop.key] = {};
+        state.propParams[prop.key][pdef.id] = sel.value;
+        renderAll();
+        persistSettings();
+      });
+      wrap.appendChild(lbl);
+      wrap.appendChild(sel);
+      host.appendChild(wrap);
+    }
+  }
+
   function activeBounds(prop) {
     if (prop.type !== "numeric") return [null, null];
     const sub = state.scopeMode === "subset" && state.selectedZs.length > 0;
     const pool = sub ? state.selectedZs.map((z) => BY_Z[z]) : ELEMENTS;
-    const vals = pool.map((e) => e[prop.key]).filter((v) => v !== null && v !== undefined);
+    const vals = pool.map((e) => resolveValue(e, prop).value).filter((v) => v !== null && v !== undefined);
     return computeBounds(
       vals,
       state.logScale,
-      state.clipOutliers && !sub,
+      sub ? 0 : state.clipLow,
+      sub ? 100 : state.clipHigh,
       Boolean(prop.signed) && (state.colormap === "bwr" || state.colormap === "coolwarm")
     );
   }
 
   function syncControlStates(prop) {
+    renderParamControls(prop);
     const isNum = prop.type === "numeric";
     $("viz-mode-wrap").classList.toggle("disabled", !isNum);
     $("cmap-wrap").classList.toggle("disabled", !isNum || state.vizMode === "balls");
     $("log-wrap").classList.toggle("disabled", !isNum);
     $("clip-wrap").classList.toggle("disabled", !isNum);
+
+    // Update compact visual summary badge on the Visual button
+    const vSum = $("visual-summary");
+    if (vSum) {
+      if (!isNum) {
+        vSum.textContent = "Discrete";
+      } else {
+        const modeLbl = state.vizMode === "balls" ? "Balls" : (state.vizMode === "hybrid" ? "Color+Size" : state.colormap);
+        const extras = [];
+        if (state.logScale) extras.push("Log");
+        if (state.clipLow > 0 || state.clipHigh < 100) extras.push(`${state.clipLow}–${state.clipHigh}%`);
+        vSum.textContent = extras.length ? `${modeLbl} · ${extras.join(" · ")}` : modeLbl;
+      }
+    }
 
     document.querySelectorAll("#viz-mode-group .seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.viz === state.vizMode);
@@ -443,7 +646,7 @@
       if (oldBall) oldBall.remove();
 
       const valEl = tile.querySelector(".tile-val");
-      const raw = e[prop.key];
+      const raw = resolveValue(e, prop).value;
 
       if (subActive && !isSel) {
         tile.style.background = "var(--tile-dim)";
@@ -503,8 +706,13 @@
   }
 
   function renderLegend(prop, vmin, vmax, subActive, catColors) {
-    const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${prop.count} with data)`;
+    const availCount = ELEMENTS.filter((e) => {
+      const v = resolveValue(e, prop).value;
+      return v !== null && v !== undefined && v !== "";
+    }).length;
+    const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${availCount} with data)`;
     const unitTag = prop.unit ? ` (${prop.unit})` : "";
+    const paramSub = activeParamSubtitle(prop);
     const isNum = prop.type === "numeric";
     const isSG = prop.type === "space_group";
 
@@ -519,7 +727,8 @@
       pillHtml = `<span class="mode-pill">Color + Size</span>`;
     }
 
-    const scaleTag = isNum && state.logScale ? " · Log10" : "";
+    const scaleTag = (isNum && state.logScale ? " · Log10" : "")
+      + (isNum && !subActive && (state.clipLow > 0 || state.clipHigh < 100) ? ` · Clip ${state.clipLow}–${state.clipHigh}%` : "");
     let bodyHtml = "";
 
     if (!isNum) {
@@ -559,7 +768,7 @@
     }
 
     ptableLegend.innerHTML = `
-      <div class="legend-header">${escapeHtml(prop.short)}${escapeHtml(unitTag)} — ${escapeHtml(scope)}${scaleTag} ${pillHtml}</div>
+      <div class="legend-header">${escapeHtml(prop.short)}${escapeHtml(unitTag)}${escapeHtml(paramSub)} — ${escapeHtml(scope)}${scaleTag} ${pillHtml}</div>
       ${bodyHtml}
     `;
 
@@ -582,14 +791,14 @@
   function renderBarChart() {
     const prop = currentProp();
     const unitStr = prop.unit ? ` (${prop.unit})` : "";
-    $("chart-title").textContent = `${prop.short}${unitStr} — Selected Elements`;
+    $("chart-title").textContent = `${prop.short}${unitStr}${activeParamSubtitle(prop)} — Selected Elements`;
 
     if (!state.selectedZs.length) {
       barChart.innerHTML = `<div class="empty-hint">Click elements on the periodic table (or a Quick Select chip / Legend swatch)<br/>to compare them head-to-head here.</div>`;
       return;
     }
 
-    const items = state.selectedZs.map((z) => ({ z, sym: BY_Z[z].symbol, elem: BY_Z[z], val: BY_Z[z][prop.key] }));
+    const items = state.selectedZs.map((z) => ({ z, sym: BY_Z[z].symbol, elem: BY_Z[z], val: resolveValue(BY_Z[z], prop).value }));
     if (prop.type === "numeric" && state.sortMode === "value") {
       items.sort((a, b) => {
         if (a.val == null && b.val == null) return a.z - b.z;
@@ -624,7 +833,7 @@
       return;
     }
 
-    const [vmin, vmax] = computeBounds(valid.map((x) => x.val), state.logScale, false, false);
+    const [vmin, vmax] = computeBounds(valid.map((x) => x.val), state.logScale, 0, 100, false);
     const axisMin = !state.logScale && vmin > 0 && !prop.signed ? 0 : vmin;
     const axisMax = vmax === axisMin ? axisMin + 1 : vmax;
 
@@ -654,9 +863,9 @@
   function renderComparisonTable() {
     const prop = currentProp();
     const defaultCols = [
-      "cohesive_energy", "space_group", "crystal_system", "bulk_modulus",
-      "work_function", "density", "melting_point", "en_pauling",
-      "covalent_radius_pyykko", "ie_1", "magnetic_ordering",
+      "ionic_radius", "phase_temp", "electronegativity", "ionization_energy",
+      "std_reduction_potential", "cohesive_energy", "elastic_modulus",
+      "space_group", "density", "work_function", "mohs_hardness",
     ];
     const colKeys = [prop.key, ...defaultCols.filter((k) => PROP_BY_KEY[k] && k !== prop.key)];
 
@@ -670,11 +879,12 @@
       })),
     ];
 
+    const getCellVal = (e, k) => (PROP_BY_KEY[k] ? resolveValue(e, PROP_BY_KEY[k]).value : e[k]);
     const rows = state.selectedZs.map((z) => BY_Z[z]);
     const sortKey = state.tableSortCol;
     const asc = state.tableSortAsc ? 1 : -1;
     rows.sort((a, b) => {
-      const va = a[sortKey], vb = b[sortKey];
+      const va = getCellVal(a, sortKey), vb = getCellVal(b, sortKey);
       if (va == null && vb == null) return 0;
       if (va == null) return 1;
       if (vb == null) return -1;
@@ -688,7 +898,7 @@
     }).join("")}</tr></thead>`;
 
     const tbody = `<tbody>${rows.map((e) => `<tr>${headers.map((h) => {
-      const raw = e[h.key];
+      const raw = getCellVal(e, h.key);
       const txt = h.key === "symbol" || h.key === "z" ? String(raw) : fmtNum(raw, PROP_BY_KEY[h.key]?.decimals ?? 2);
       return `<td class="${h.cls}">${escapeHtml(txt)}</td>`;
     }).join("")}</tr>`).join("")}</tbody>`;
@@ -706,7 +916,8 @@
 
   function renderInspector(z) {
     const e = BY_Z[z] || BY_Z[26];
-    inspHeader.textContent = `${e.name} (${e.symbol}, Z = ${e.z}) — ${e.category || ""}`;
+    const quickBits = [e.category, e.electronic_configuration, e.common_oxidation_states ? `Ox: ${e.common_oxidation_states}` : "", e.dominant_isotope].filter(Boolean).join(" · ");
+    inspHeader.textContent = `${e.name} (${e.symbol}, Z = ${e.z})${quickBits ? " — " + quickBits : ""}`;
     const filt = inspFilter.value.trim().toLowerCase();
 
     const rows = [];
@@ -714,10 +925,12 @@
       if (filt && !p.short.toLowerCase().includes(filt) && !p.group.toLowerCase().includes(filt) && !p.key.toLowerCase().includes(filt)) {
         continue;
       }
-      const raw = e[p.key];
+      const res = resolveValue(e, p);
+      const raw = res.value;
       let vstr = fmtNum(raw, p.decimals);
       if (p.unit && raw !== null && raw !== undefined && raw !== "") vstr += ` ${p.unit}`;
-      rows.push(`<tr><td>${escapeHtml(p.group)}</td><td>${escapeHtml(p.short)}</td><td class="num">${escapeHtml(vstr)}</td></tr>`);
+      if (res.meta && raw !== null && raw !== undefined) vstr += ` [${res.meta}]`;
+      rows.push(`<tr><td>${escapeHtml(p.group)}</td><td>${escapeHtml(p.short + activeParamSubtitle(p))}</td><td class="num">${escapeHtml(vstr)}</td></tr>`);
     }
     inspTbody.innerHTML = rows.join("");
   }
@@ -740,8 +953,10 @@
     }
     const e = BY_Z[z];
     const prop = currentProp();
-    const raw = e[prop.key];
-    const vstr = fmtNum(raw, prop.decimals) + (prop.unit && raw != null ? ` ${prop.unit}` : "");
+    const res = resolveValue(e, prop);
+    const raw = res.value;
+    const stateTag = res.meta && raw != null ? ` [${res.meta}]` : "";
+    const vstr = fmtNum(raw, prop.decimals) + (prop.unit && raw != null ? ` ${prop.unit}` : "") + stateTag;
     const sg = e.space_group ? ` · Space Group: ${e.space_group} [${e.crystal_system || ""}]` : "";
     setStatus(`Z=${z} ${e.symbol} (${e.name}) · ${e.category || ""} · ${prop.short}: ${vstr}${sg}`);
     renderInspector(z);
@@ -757,7 +972,16 @@
   }
 
   function buildCsv() {
-    const cols = ["z", "symbol", "name", "category", ...PROPERTIES.map((p) => p.key)];
+    const cols = ["z", "symbol", "name", "category"];
+    for (const p of PROPERTIES) {
+      if (p.param_kind === "variant" && p.params?.length) {
+        for (const opt of p.params[0].options) {
+          if (!cols.includes(opt.value)) cols.push(opt.value);
+        }
+      } else if (!cols.includes(p.key)) {
+        cols.push(p.key);
+      }
+    }
     const esc = (v) => {
       if (v === null || v === undefined) return "";
       const s = String(v);
@@ -798,11 +1022,18 @@
     persistSettings();
   });
 
-  clipChk.addEventListener("change", () => {
-    state.clipOutliers = clipChk.checked;
+  function onClipChanged() {
+    const lo = Math.max(0, Math.min(49, Math.round(Number(clipLowInput.value) || 0)));
+    const hi = Math.max(51, Math.min(100, Math.round(Number(clipHighInput.value) || 100)));
+    state.clipLow = lo;
+    state.clipHigh = hi;
+    clipLowInput.value = lo;
+    clipHighInput.value = hi;
     renderAll();
     persistSettings();
-  });
+  }
+  clipLowInput.addEventListener("change", onClipChanged);
+  clipHighInput.addEventListener("change", onClipChanged);
 
   document.querySelectorAll("#viz-mode-group .seg-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -878,22 +1109,45 @@
     nativeExportCsv("litept_comparison.csv", buildCsv());
   });
 
+  // Visual Settings popover
+  const visualBtn = $("visual-btn");
+  const visualPopover = $("visual-popover");
+  visualBtn.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    visualPopover.classList.toggle("hidden");
+  });
+  visualPopover.addEventListener("click", (ev) => ev.stopPropagation());
+  document.addEventListener("click", () => visualPopover.classList.add("hidden"));
+
   // Sources modal
   const sourcesModal = $("sources-modal");
-  $("sources-btn").addEventListener("click", () => sourcesModal.classList.remove("hidden"));
+  $("sources-btn").addEventListener("click", () => {
+    visualPopover.classList.add("hidden");
+    renderSourcesModal();
+    sourcesModal.classList.remove("hidden");
+  });
   $("close-sources-btn").addEventListener("click", () => sourcesModal.classList.add("hidden"));
   sourcesModal.addEventListener("click", (ev) => {
     if (ev.target === sourcesModal) sourcesModal.classList.add("hidden");
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") sourcesModal.classList.add("hidden");
+    if (ev.key === "Escape") {
+      sourcesModal.classList.add("hidden");
+      visualPopover.classList.add("hidden");
+    }
   });
   $("copy-citations-btn").addEventListener("click", () => {
     const txt = REFERENCES.map((r) => `[${r.category}] ${r.citation} (${r.url})`).join("\n");
     nativeCopy(txt, "Copied all data citations to clipboard.");
   });
+  $("request-dataset-btn").addEventListener("click", () => {
+    nativeOpenUrl("https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml");
+  });
 
   // Boot!
+  if (!IS_NATIVE_SHELL) {
+    $("repo-btn")?.classList.remove("hidden");
+  }
   initControls();
   renderAll();
 })();

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from litept import APP_ID, APP_TITLE, __version__
-from litept.data import DATA_REFERENCES, PRESET_GROUPS, load_element_database
+from litept.data import DATA_REFERENCES, PRESET_GROUPS, PROPERTY_SOURCE_MAP, load_element_database
 from litept.settings import load_settings, save_settings
 
 
@@ -60,6 +60,7 @@ def build_app_html(
         "properties": properties,
         "presets": PRESET_GROUPS,
         "references": DATA_REFERENCES,
+        "propertySources": PROPERTY_SOURCE_MAP,
         "settings": settings,
         "platform": sys.platform,
     }
@@ -81,12 +82,21 @@ def build_app_html(
 def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
     import gi
 
+    gi.require_version("Gdk", "3.0")
     gi.require_version("Gtk", "3.0")
     gi.require_version("WebKit2", "4.1")
     from gi.repository import Gdk, GLib, Gtk, WebKit2  # type: ignore[import-untyped]
 
     GLib.set_prgname(APP_ID)
     GLib.set_application_name("LitePT")
+
+    gtk_settings = Gtk.Settings.get_default()
+    if gtk_settings is not None:
+        tmode = settings.get("themeMode", "auto")
+        if tmode == "dark":
+            gtk_settings.set_property("gtk-application-prefer-dark-theme", True)
+        elif tmode == "light":
+            gtk_settings.set_property("gtk-application-prefer-dark-theme", False)
 
     win = Gtk.Window(title=APP_TITLE)
     win.set_wmclass(APP_ID, APP_ID)
@@ -115,6 +125,10 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
         action = msg.get("action")
         if action == "save_settings":
             save_settings(msg.get("data", {}))
+        elif action == "set_theme":
+            if gtk_settings is not None:
+                is_dark = bool(msg.get("dark"))
+                gtk_settings.set_property("gtk-application-prefer-dark-theme", is_dark)
         elif action == "copy_text":
             cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
             cb.set_text(str(msg.get("text", "")), -1)
@@ -177,11 +191,15 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
             save_settings(data)
 
         def copy_text(self, text: str) -> None:
-            # Windows native clipboard via tkinter-free ctypes fallback or pywebview JS clipboard
+            import subprocess
             if sys.platform == "win32":
                 try:
-                    import subprocess
                     subprocess.run(["clip"], input=text.encode("utf-16le"), check=False)
+                except Exception:
+                    pass
+            elif sys.platform == "darwin":
+                try:
+                    subprocess.run(["pbcopy"], input=text.encode("utf-8"), check=False)
                 except Exception:
                     pass
 
@@ -233,10 +251,12 @@ def verify_native_backend() -> str:
     if sys.platform == "linux":
         import gi
 
+        gi.require_version("Gdk", "3.0")
         gi.require_version("Gtk", "3.0")
         gi.require_version("WebKit2", "4.1")
-        from gi.repository import Gtk, WebKit2  # type: ignore[import-untyped]
+        from gi.repository import Gdk, Gtk, WebKit2  # type: ignore[import-untyped]
 
+        _ = Gdk
         return f"GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()} + WebKit2 {WebKit2.get_major_version()}.{WebKit2.get_minor_version()}"
 
     import webview  # type: ignore[import-untyped]

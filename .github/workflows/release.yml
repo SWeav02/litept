@@ -102,6 +102,36 @@ jobs:
           name: asset-rpm
           path: dist/litept-*.noarch.rpm
 
+  build-arch:
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build & verification dependencies
+        run: |
+          pacman -Syu --noconfirm base-devel python python-gobject gtk3 webkit2gtk-4.1
+
+      - name: Build Arch .pkg.tar.zst package
+        run: |
+          useradd -m builder
+          chown -R builder:builder .
+          chmod +x packaging/arch/build_arch.sh
+          su builder -c "./packaging/arch/build_arch.sh '${{ needs.resolve-version.outputs.version }}'"
+
+      - name: Install & smoke-test Arch package
+        run: |
+          pacman -U --noconfirm ./dist/litept-${{ needs.resolve-version.outputs.version }}-1-any.pkg.tar.zst
+          litept --version
+          litept --self-test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-arch
+          path: dist/litept-*-any.pkg.tar.zst
+
   build-windows:
     needs: resolve-version
     runs-on: windows-latest
@@ -131,8 +161,31 @@ jobs:
           name: asset-windows
           path: dist/litept-*-windows-setup.exe
 
+  build-macos:
+    needs: resolve-version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pywebview & PyInstaller
+        run: python3 -m pip install --upgrade pywebview pyinstaller
+
+      - name: Build & smoke-test macOS .dmg
+        run: |
+          chmod +x packaging/macos/build_dmg.sh
+          ./packaging/macos/build_dmg.sh "${{ needs.resolve-version.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-macos
+          path: dist/litept-*-macos.dmg
+
   publish-release:
-    needs: [resolve-version, build-deb, build-rpm, build-windows]
+    needs: [resolve-version, build-deb, build-rpm, build-arch, build-windows, build-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

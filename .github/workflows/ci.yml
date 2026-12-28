@@ -28,7 +28,6 @@ jobs:
           chmod +x packaging/linux/build_deb.sh
           ./packaging/linux/build_deb.sh
           dpkg-deb -I dist/litept_*_all.deb
-          dpkg-deb -c dist/litept_*_all.deb
 
   test-windows:
     runs-on: windows-latest
@@ -48,3 +47,22 @@ jobs:
         run: |
           pytest -v
           python -m litept --self-test
+
+  test-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pywebview & pytest
+        run: python3 -m pip install --upgrade pywebview pytest
+
+      - name: Run unit & backend self-tests
+        env:
+          PYTHONPATH: src
+        run: |
+          pytest -v
+          python3 -m litept --self-test

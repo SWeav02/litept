@@ -1,0 +1,35 @@
+name: Bug Report
+description: Report a UI issue, packaging problem, or data discrepancy in LitePT.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Version
+      options:
+        - Web App (GitHub Pages)
+        - Debian / Ubuntu (.deb)
+        - Fedora / RHEL (.rpm)
+        - Arch Linux (.pkg.tar.zst)
+        - macOS (.dmg)
+        - Windows (.exe)
+        - From Source
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug, unexpected value, or error message.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce (optional)
+      placeholder: 1. Select property ... 2. Click ...
+    validations:
+      required: false

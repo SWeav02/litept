@@ -22,16 +22,37 @@ from litept.data import (
 def test_load_embedded_database() -> None:
     elements, properties = load_element_database()
     assert len(elements) == 118
-    assert len(properties) >= 70
+    assert len(properties) >= 50
 
     by_z = {e["z"]: e for e in elements}
+    by_key = {p["key"]: p for p in properties}
     assert by_z[1]["symbol"] == "H"
     assert by_z[26]["symbol"] == "Fe"
     assert by_z[118]["symbol"] == "Og"
 
-    # Solid-state supplement & structural properties
+    # Tier 1 (mendeleev tables) & Tier 2 (CRC/NIST/IUPAC) verification
     assert by_z[26]["cohesive_energy"] == pytest.approx(4.28)
-    assert by_z[74]["cohesive_energy"] == pytest.approx(8.90)
+    assert by_z[74]["melting_point"] == pytest.approx(3687.15)
+    assert by_z[26]["ie_1"] == pytest.approx(7.902, abs=0.01)
+    assert by_z[26]["ox_max"] == 3
+    assert by_z[26]["electronic_configuration"]
+    assert by_z[26]["z_eff"] > 0
+    assert by_z[26]["stable_isotopes_count"] == 4
+    assert by_z[6]["nmr_active"] == "Spin-1/2"
+    assert by_z[26]["std_reduction_potential"] == pytest.approx(-0.44)
+    assert by_z[6]["mohs_hardness"] == pytest.approx(10.0)
+    assert by_z[41]["superconducting_tc"] == pytest.approx(9.25)
+    assert by_z[29]["xray_ka1"] == pytest.approx(8.048)
+    assert by_z[64]["neutron_cross_section"] == pytest.approx(49700.0)
+    assert by_z[26]["ionic_radius"] > 0
+    assert len(by_z[26]["ionic_radii"]) >= 5
+    assert by_z[8]["ionic_radius"] == pytest.approx(140.0)
+    assert by_key["ionic_radius"]["param_kind"] == "ionic"
+    assert by_key["electronegativity"]["param_kind"] == "variant"
+    assert by_key["ionization_energy"]["param_kind"] == "variant"
+    assert by_key["phase_temp"]["param_kind"] == "variant"
+    assert by_key["elastic_modulus"]["param_kind"] == "variant"
+    assert by_key["xray_energy"]["param_kind"] == "variant"
     assert by_z[26]["space_group"] == "Im-3m (229)"
     assert by_z[26]["crystal_system"] == "Cubic"
     assert by_z[26]["magnetic_ordering"] == "Ferromagnetic"
@@ -69,6 +90,11 @@ def test_scale_bounds_and_normalization() -> None:
     assert vmin == pytest.approx(1.0)
     assert vmax == pytest.approx(100.0)
     assert normalize_value(10.0, vmin, vmax, log_scale=True) == pytest.approx(0.5)
+
+    # Adjustable percentile clipping
+    cmin, cmax = compute_scale_bounds(list(range(101)), clip_low=5.0, clip_high=95.0)
+    assert cmin == pytest.approx(5.0)
+    assert cmax == pytest.approx(95.0)
 
     smin, smax = compute_scale_bounds([-2.0, 5.0], symmetric_zero=True)
     assert smin == pytest.approx(-5.0)

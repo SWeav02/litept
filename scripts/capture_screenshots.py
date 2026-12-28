@@ -51,7 +51,7 @@ def capture(out_dir: Path) -> None:
             "light-mode.png",
             {
                 "themeMode": "light",
-                "property": "atomic_radius_rahm",
+                "property": "ionic_radius",
                 "colormap": "viridis",
                 "vizMode": "balls",
                 "scopeMode": "bulk",

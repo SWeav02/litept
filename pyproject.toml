@@ -19,15 +19,16 @@ classifiers = [
     "Intended Audience :: Science/Research",
     "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS :: MacOS X",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Chemistry",
     "Topic :: Scientific/Engineering :: Physics",
 ]
 # Linux uses pre-installed system python3-gi + gir1.2-webkit2-4.1;
-# Windows uses pre-installed Microsoft Edge WebView2 via pywebview.
+# Windows (Edge WebView2) and macOS (WKWebView) use pywebview.
 dependencies = [
-    'pywebview>=5.0; sys_platform == "win32"',
+    'pywebview>=5.0; sys_platform == "win32" or sys_platform == "darwin"',
 ]
 
 [project.urls]

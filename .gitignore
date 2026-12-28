@@ -10,8 +10,11 @@ venv/
 # Build & packaging outputs
 build/
 dist/
+site/
 *.deb
 *.rpm
+*.pkg.tar.zst
+*.dmg
 *.exe
 *.spec.bak
 

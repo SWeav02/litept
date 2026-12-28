@@ -79,8 +79,26 @@ jobs:
           dnf install -y /tmp/litept.rpm
           litept --self-test
 
+  verify-release-arch:
+    needs: check-latest-release
+    if: needs.check-latest-release.outputs.has_release == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    container:
+      image: archlinux:latest
+    steps:
+      - name: Download & test released Arch package on archlinux:latest
+        env:
+          TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
+        run: |
+          pacman -Syu --noconfirm curl
+          VER="${TAG#v}"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept-${VER}-1-any.pkg.tar.zst" -o /tmp/litept.pkg.tar.zst
+          pacman -U --noconfirm /tmp/litept.pkg.tar.zst
+          litept --self-test
+
   evaluate-and-remediate:
-    needs: [check-latest-release, verify-release-deb, verify-release-rpm]
+    needs: [check-latest-release, verify-release-deb, verify-release-rpm, verify-release-arch]
     if: always() && needs.check-latest-release.outputs.has_release == 'true'
     runs-on: ubuntu-latest
     outputs:
@@ -94,16 +112,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DEB_OUTCOME: ${{ needs.verify-release-deb.result }}
           RPM_OUTCOME: ${{ needs.verify-release-rpm.result }}
+          ARCH_OUTCOME: ${{ needs.verify-release-arch.result }}
           LATEST_TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
           NEXT_VER: ${{ needs.check-latest-release.outputs.next_version }}
         run: |
-          if [[ "$DEB_OUTCOME" == "success" && "$RPM_OUTCOME" == "success" ]]; then
+          if [[ "$DEB_OUTCOME" == "success" && "$RPM_OUTCOME" == "success" && "$ARCH_OUTCOME" == "success" ]]; then
             echo "All OS compatibility checks passed for ${LATEST_TAG}. No new release needed."
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          echo "Release ${LATEST_TAG} failed OS check (deb=${DEB_OUTCOME}, rpm=${RPM_OUTCOME}). Testing current main..."
+          echo "Release ${LATEST_TAG} failed OS check (deb=${DEB_OUTCOME}, rpm=${RPM_OUTCOME}, arch=${ARCH_OUTCOME}). Testing current main..."
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
           if PYTHONPATH=src python3 -m litept --self-test; then
@@ -125,7 +144,7 @@ jobs:
             echo "Current main also failed. Opening/updating os-compatibility issue."
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             EXISTING="$(gh issue list --label os-compatibility --state open --json number -q '.[0].number' || true)"
-            BODY="Automated OS compatibility check detected a failure on \`${LATEST_TAG}\` (deb: \`${DEB_OUTCOME}\`, rpm: \`${RPM_OUTCOME}\`) and \`main\` also failed self-test. See run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            BODY="Automated OS compatibility check detected a failure on \`${LATEST_TAG}\` (deb: \`${DEB_OUTCOME}\`, rpm: \`${RPM_OUTCOME}\`, arch: \`${ARCH_OUTCOME}\`) and \`main\` also failed self-test. See run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
             if [[ -n "$EXISTING" ]]; then
               gh issue comment "$EXISTING" --body "$BODY"
             else

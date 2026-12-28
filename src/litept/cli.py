@@ -18,10 +18,10 @@ def _run_self_test() -> int:
     """Verify embedded dataset, structural properties, settings persistence, HTML bundle, and WebView bindings."""
     elements, properties = load_element_database()
     assert len(elements) == 118, f"Expected 118 elements, got {len(elements)}"
-    assert len(properties) >= 70, f"Expected >= 70 properties, got {len(properties)}"
+    assert len(properties) >= 50, f"Expected >= 50 consolidated properties, got {len(properties)}"
 
     prop_keys = {p["key"] for p in properties}
-    for required in ("cohesive_energy", "space_group", "crystal_system", "magnetic_ordering", "standard_phase", "radioactivity"):
+    for required in ("ionic_radius", "electronegativity", "cohesive_energy", "space_group", "crystal_system", "magnetic_ordering"):
         assert required in prop_keys, f"Missing required property: {required}"
 
     by_z = {e["z"]: e for e in elements}

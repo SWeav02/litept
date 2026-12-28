@@ -9,11 +9,13 @@ from pathlib import Path
 from typing import Any, Dict
 
 DEFAULT_SETTINGS: Dict[str, Any] = {
-    "property": "cohesive_energy",
-    "colormap": "plasma",
+    "property": "ionic_radius",
+    "propParams": {},      # Per-property parameter overrides, e.g. {"ionic_radius": {"coord": "VI", "charge": "+3"}}
+    "colormap": "viridis",
     "vizMode": "heatmap",  # "heatmap" | "balls" | "hybrid"
     "logScale": False,
-    "clipOutliers": False,
+    "clipLow": 0,          # Lower percentile bound (0..49)
+    "clipHigh": 100,       # Upper percentile bound (51..100)
     "scopeMode": "bulk",   # "bulk" | "subset"
     "selectedZs": [],
     "inspectedZ": 26,

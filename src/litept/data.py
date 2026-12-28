@@ -84,62 +84,254 @@ PRESET_GROUPS: Dict[str, List[int]] = {
 
 DATA_REFERENCES: List[Dict[str, str]] = [
     {
+        "id": "mendeleev",
         "category": "Core Elemental & Atomic Data",
-        "title": "mendeleev — Python Resource for Properties of Chemical Elements, Ions, and Isotopes",
+        "title": "mendeleev — Python Resource for Properties of Chemical Elements",
         "citation": "Mentel, Ł. (2014–2025). mendeleev: A Python resource for properties of chemical elements, ions and isotopes (MIT License).",
-        "coverage": "Atomic weights, ionization energies, electronegativity scales, thermal/physical constants, abundances, and Miedema parameters.",
+        "coverage": "Aggregated elemental constants, phase transitions, isotopes, ionization energies, and Miedema/electronegativity tables.",
         "url": "https://github.com/lmmentel/mendeleev",
     },
     {
+        "id": "iupac",
         "category": "Core Elemental & Atomic Data",
         "title": "IUPAC Standard Atomic Weights & CIAAW",
-        "citation": "Prohaska, T. et al. (2022). Standard atomic weights of the elements 2021 (IUPAC Technical Report). Pure and Applied Chemistry, 94(5), 573–600.",
-        "coverage": "Standard atomic weights, element symbols, names, periods, and orbital blocks.",
+        "citation": "Prohaska, T. et al. (2022). Standard atomic weights of the elements 2021 (IUPAC Technical Report). Pure Appl. Chem., 94(5), 573–600.",
+        "coverage": "Standard atomic weights, symbols, periods, blocks, and natural isotopic abundances.",
         "url": "https://doi.org/10.1515/pac-2019-0603",
     },
     {
-        "category": "Electronic & Spectroscopic",
-        "title": "NIST Atomic Spectra Database (ASD)",
-        "citation": "Kramida, A., Ralchenko, Yu., Reader, J., and NIST ASD Team. NIST Atomic Spectra Database (ver. 5.11). National Institute of Standards and Technology, Gaithersburg, MD.",
-        "coverage": "1st, 2nd, and 3rd ionization energies and electron affinities.",
-        "url": "https://physics.nist.gov/asd",
+        "id": "shannon",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "Shannon Effective Ionic & Crystal Radii",
+        "citation": "Shannon, R. D. (1976). Revised effective ionic radii and systematic studies of interatomic distances in halides and chalcogenides. Acta Cryst. A, 32(5), 751–767.",
+        "coverage": "Effective ionic and crystal radii across oxidation states, coordination environments, and spin states.",
+        "url": "https://doi.org/10.1107/S0567739476001551",
     },
     {
-        "category": "Solid-State & Mechanical",
-        "title": "Introduction to Solid State Physics (Kittel)",
-        "citation": "Kittel, C. (2005). Introduction to Solid State Physics (8th ed.). John Wiley & Sons, Hoboken, NJ.",
-        "coverage": "Cohesive energies, bulk moduli, Debye temperatures, crystal lattice constants, and elemental crystal structures.",
-        "url": "https://www.wiley.com/en-us/Introduction+to+Solid+State+Physics%2C+8th+Edition-p-9780471415268",
-    },
-    {
-        "category": "Solid-State & Mechanical",
-        "title": "CRC Handbook of Chemistry and Physics",
-        "citation": "Rumble, J. R. (Ed.). CRC Handbook of Chemistry and Physics (104th ed.). CRC Press / Taylor & Francis.",
-        "coverage": "Young's modulus, work functions (Michaelson), electrical conductivity, linear thermal expansion, melting/boiling points, density, and magnetic ordering at 298 K.",
-        "url": "https://hbcp.chemnetbase.com/",
-    },
-    {
-        "category": "Structural & Crystallography",
-        "title": "International Tables for Crystallography & ICSD / Materials Project",
-        "citation": "Aroyo, M. I. (Ed.) (2016). International Tables for Crystallography, Vol. A: Space-Group Symmetry (6th ed.). Wiley / IUCr; Jain, A. et al. (2013). APL Materials, 1(1), 011002.",
-        "coverage": "Ambient-pressure Hermann–Mauguin space group symbols, ITA space group numbers (1–230), and parent crystal systems.",
-        "url": "https://doi.org/10.1063/1.4812323",
-    },
-    {
-        "category": "Atomic & Covalent Radii",
-        "title": "Pyykkö Covalent Radii & Rahm Atomic Radii",
-        "citation": "Pyykkö, P. & Atsumi, M. (2009). Chem. Eur. J., 15, 186–197; Rahm, M., Hoffmann, R., & Ashcroft, N. W. (2016). Chem. Eur. J., 22, 14625–14632.",
-        "coverage": "Single, double, and triple covalent radii; non-bonded atomic radii; van der Waals radii (Alvarez, Bondi, Batsanov, UFF).",
+        "id": "pyykko",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "Pyykkö Additive Covalent Radii",
+        "citation": "Pyykkö, P. & Atsumi, M. (2009). Molecular Single-Bond / Double-Bond / Triple-Bond Covalent Radii for Elements 1–118. Chem. Eur. J., 15, 186–197 & 12770–12779.",
+        "coverage": "Single, double, and triple covalent radii (pm).",
         "url": "https://doi.org/10.1002/chem.200800987",
     },
     {
+        "id": "cordero",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "Cordero Crystallographic Covalent Radii",
+        "citation": "Cordero, B. et al. (2008). Covalent radii revisited. Dalton Trans., (21), 2832–2838.",
+        "coverage": "Crystallographically derived covalent radii (pm).",
+        "url": "https://doi.org/10.1039/B801115J",
+    },
+    {
+        "id": "slater_bragg",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "Slater Empirical Atomic & Bragg Radii",
+        "citation": "Slater, J. C. (1964). Atomic Radii in Crystals. J. Chem. Phys., 41(10), 3199–3204; Bragg, W. L. (1920). Phil. Mag., 40(236), 169–189.",
+        "coverage": "Empirical atomic radii and Bragg covalent radii (pm).",
+        "url": "https://doi.org/10.1063/1.1725697",
+    },
+    {
+        "id": "rahm",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "Rahm Non-Bonded Atomic Radii",
+        "citation": "Rahm, M., Hoffmann, R., & Ashcroft, N. W. (2016). Atomic and Ionic Radii of Elements 1–96. Chem. Eur. J., 22(41), 14625–14632.",
+        "coverage": "Quantum-mechanical non-bonded atomic radii (0.001 e/bohr³ isosurface).",
+        "url": "https://doi.org/10.1002/chem.201602949",
+    },
+    {
+        "id": "vdw",
+        "category": "Atomic, Covalent & Ionic Radii",
+        "title": "van der Waals Radii (Alvarez, Bondi, Mantina, Batsanov, UFF/MM3)",
+        "citation": "Alvarez, S. (2013). Dalton Trans., 42, 8617–8636; Bondi, A. (1964). J. Phys. Chem., 68(3), 441–451; Mantina, M. et al. (2009). J. Phys. Chem. A, 113, 5806–5812.",
+        "coverage": "Standard, Alvarez, Bondi, Batsanov, MM3, UFF, Dreiding, and Truhlar van der Waals radii (pm).",
+        "url": "https://doi.org/10.1039/C3DT50599E",
+    },
+    {
+        "id": "pauling_allen",
+        "category": "Electronic & Spectroscopic",
+        "title": "Electronegativity Scales (Pauling, Allen, Ghosh, Mullay, Robles-Bartolotti)",
+        "citation": "Pauling, L. (1960). The Nature of the Chemical Bond (3rd ed.); Allen, L. C. (1989). J. Am. Chem. Soc., 111(25), 9003–9014; Ghosh, D. C. (2005). J. Theor. Comput. Chem., 4, 21.",
+        "coverage": "Thermochemical (Pauling), spectroscopic (Allen), and quantum-mechanical electronegativity scales.",
+        "url": "https://doi.org/10.1021/ja00207a003",
+    },
+    {
+        "id": "nist_asd",
+        "category": "Electronic & Spectroscopic",
+        "title": "NIST Atomic Spectra Database (ASD)",
+        "citation": "Kramida, A., Ralchenko, Yu., Reader, J., & NIST ASD Team. NIST Atomic Spectra Database (ver. 5.11). National Institute of Standards and Technology, Gaithersburg, MD.",
+        "coverage": "1st–6th ionization energies, ground-state electron configurations, and electron affinities.",
+        "url": "https://physics.nist.gov/asd",
+    },
+    {
+        "id": "clementi",
+        "category": "Electronic & Spectroscopic",
+        "title": "Clementi & Raimondi Atomic Screening Constants",
+        "citation": "Clementi, E. & Raimondi, D. L. (1963). Atomic Screening Constants from SCF Functions. J. Chem. Phys., 38(11), 2686–2689.",
+        "coverage": "Valence effective nuclear charge (Zeff) derived from SCF screening constants.",
+        "url": "https://doi.org/10.1063/1.1733573",
+    },
+    {
+        "id": "kittel",
+        "category": "Solid-State & Mechanical",
+        "title": "Introduction to Solid State Physics (Kittel)",
+        "citation": "Kittel, C. (2005). Introduction to Solid State Physics (8th ed.). John Wiley & Sons, Hoboken, NJ.",
+        "coverage": "Cohesive energies, bulk moduli, Debye temperatures, superconducting Tc, crystal lattice constants, and metallic radii.",
+        "url": "https://www.wiley.com/en-us/Introduction+to+Solid+State+Physics%2C+8th+Edition-p-9780471415268",
+    },
+    {
+        "id": "crc",
+        "category": "Solid-State & Mechanical",
+        "title": "CRC Handbook of Chemistry and Physics",
+        "citation": "Rumble, J. R. (Ed.). CRC Handbook of Chemistry and Physics (104th ed.). CRC Press / Taylor & Francis; Bratsch, S. G. (1989). J. Phys. Chem. Ref. Data, 18, 1–21.",
+        "coverage": "Standard reduction potentials (E°), Young's/shear moduli, Poisson's ratio, Mohs hardness, speed of sound, work functions, electrical/thermal conductivity, phase transitions, density, and magnetic ordering.",
+        "url": "https://hbcp.chemnetbase.com/",
+    },
+    {
+        "id": "icsd_mp",
+        "category": "Structural & Crystallography",
+        "title": "International Tables for Crystallography & ICSD / Materials Project",
+        "citation": "Aroyo, M. I. (Ed.) (2016). International Tables for Crystallography, Vol. A: Space-Group Symmetry (6th ed.). Wiley / IUCr; Jain, A. et al. (2013). APL Materials, 1(1), 011002.",
+        "coverage": "Ambient-pressure Hermann–Mauguin space group symbols, ITA space group numbers (1–230), and crystal systems.",
+        "url": "https://doi.org/10.1063/1.4812323",
+    },
+    {
+        "id": "nist_xray_neutron",
+        "category": "Nuclear, X-ray & Spectroscopy",
+        "title": "NIST X-ray Transition Energies & Neutron Scattering Lengths",
+        "citation": "Deslattes, R. D. et al. (2003). X-ray transition energies: new approach to a comprehensive evaluation. Rev. Mod. Phys., 75, 35–99; Sears, V. F. (1992). Neutron News, 3(3), 26–37.",
+        "coverage": "Kα1 and Lα1 characteristic X-ray emission energies (keV) and thermal neutron absorption cross-sections (barns).",
+        "url": "https://physics.nist.gov/PhysRefData/XrayTrans/Html/search.html",
+    },
+    {
+        "id": "nubase",
+        "category": "Nuclear, X-ray & Spectroscopy",
+        "title": "NUBASE / IAEA Nuclear Data & NMR Tables",
+        "citation": "Kondev, F. G. et al. (2021). The NUBASE2020 evaluation of nuclear physics properties. Chinese Physics C, 45(3), 030001.",
+        "coverage": "Stable isotope counts, dominant isotopic abundances, nuclear spins, NMR activity, and radioactivity.",
+        "url": "https://doi.org/10.1088/1674-1137/abddae",
+    },
+    {
+        "id": "miedema",
         "category": "Alloying & Miedema Model",
         "title": "Cohesion in Metals: Transition Metal Alloys",
         "citation": "de Boer, F. R., Boom, R., Mattens, W. C. M., Miedema, A. R., & Niessen, A. K. (1988). Cohesion in Metals: Transition Metal Alloys. North-Holland, Amsterdam.",
-        "coverage": "Miedema molar volume, electron density at Wigner–Seitz cell boundary, and chemical potential.",
+        "coverage": "Miedema electronegativity, molar volume, and electron density at the Wigner–Seitz cell boundary.",
         "url": "https://www.sciencedirect.com/bookseries/cohesion-and-structure",
     },
+    {
+        "id": "bgs",
+        "category": "Abundance & Economics",
+        "title": "British Geological Survey (BGS) Risk List",
+        "citation": "British Geological Survey (2015). Risk List 2015: Current supply risk index for chemical elements or element groups of economic value.",
+        "coverage": "Relative supply risk index, recycling rates, and reference elemental commodity pricing.",
+        "url": "https://www.bgs.ac.uk/mineralsuk/statistics/risklist.html",
+    },
 ]
+
+# Maps property keys (and specific variant keys) -> ordered list of DATA_REFERENCES IDs
+PROPERTY_SOURCE_MAP: Dict[str, List[str]] = {
+    "ionic_radius": ["shannon", "mendeleev"],
+    "atomic_radius": ["slater_bragg", "mendeleev"],
+    "atomic_radius_rahm": ["rahm", "mendeleev"],
+    "atomic_radius_group": ["slater_bragg", "rahm"],
+    "covalent_radius_pyykko": ["pyykko", "mendeleev"],
+    "covalent_radius_pyykko_double": ["pyykko", "mendeleev"],
+    "covalent_radius_pyykko_triple": ["pyykko", "mendeleev"],
+    "covalent_radius_cordero": ["cordero", "mendeleev"],
+    "covalent_radius_bragg": ["slater_bragg", "mendeleev"],
+    "covalent_radius_slater": ["slater_bragg", "mendeleev"],
+    "covalent_radius": ["pyykko", "cordero"],
+    "metallic_radius": ["kittel", "crc"],
+    "metallic_radius_c12": ["kittel", "crc"],
+    "metallic_radius_group": ["kittel", "crc"],
+    "vdw_radius": ["vdw", "mendeleev"],
+    "vdw_radius_alvarez": ["vdw", "mendeleev"],
+    "vdw_radius_bondi": ["vdw", "mendeleev"],
+    "vdw_radius_batsanov": ["vdw", "mendeleev"],
+    "vdw_radius_mm3": ["vdw", "mendeleev"],
+    "vdw_radius_uff": ["vdw", "mendeleev"],
+    "vdw_radius_dreiding": ["vdw", "mendeleev"],
+    "vdw_radius_truhlar": ["vdw", "mendeleev"],
+    "vdw_radius_group": ["vdw", "mendeleev"],
+    "en_pauling": ["pauling_allen", "crc"],
+    "en_allen": ["pauling_allen", "mendeleev"],
+    "en_ghosh": ["pauling_allen", "mendeleev"],
+    "en_mullay": ["pauling_allen", "mendeleev"],
+    "en_miedema": ["miedema", "mendeleev"],
+    "en_gunnarsson_lundqvist": ["pauling_allen", "mendeleev"],
+    "en_robles_bartolotti": ["pauling_allen", "mendeleev"],
+    "electronegativity": ["pauling_allen", "mendeleev"],
+    "ionization_energy": ["nist_asd", "mendeleev"],
+    "ie_1": ["nist_asd", "mendeleev"],
+    "ie_2": ["nist_asd", "mendeleev"],
+    "ie_3": ["nist_asd", "mendeleev"],
+    "ie_4": ["nist_asd", "mendeleev"],
+    "ie_5": ["nist_asd", "mendeleev"],
+    "ie_6": ["nist_asd", "mendeleev"],
+    "electron_affinity": ["nist_asd", "crc"],
+    "valence_electrons": ["nist_asd", "iupac"],
+    "z_eff": ["clementi", "mendeleev"],
+    "oxidation_state_metric": ["iupac", "crc"],
+    "ox_max": ["iupac", "crc"],
+    "ox_min": ["iupac", "crc"],
+    "ox_count": ["iupac", "crc"],
+    "std_reduction_potential": ["crc", "iupac"],
+    "dipole_polarizability": ["crc", "mendeleev"],
+    "c6": ["mendeleev", "crc"],
+    "c6_gb": ["mendeleev", "crc"],
+    "proton_affinity": ["nist_asd", "mendeleev"],
+    "gas_basicity": ["nist_asd", "mendeleev"],
+    "cohesive_energy": ["kittel", "crc"],
+    "debye_temperature": ["kittel", "crc"],
+    "superconducting_tc": ["kittel", "crc"],
+    "elastic_modulus": ["kittel", "crc"],
+    "bulk_modulus": ["kittel", "crc"],
+    "youngs_modulus": ["crc", "kittel"],
+    "shear_modulus": ["crc", "kittel"],
+    "poissons_ratio": ["crc"],
+    "mohs_hardness": ["crc"],
+    "speed_of_sound": ["crc"],
+    "work_function": ["crc"],
+    "electrical_conductivity": ["crc"],
+    "thermal_expansion": ["crc"],
+    "thermal_conductivity": ["crc", "mendeleev"],
+    "density": ["crc", "mendeleev"],
+    "phase_temp": ["crc", "mendeleev"],
+    "melting_point": ["crc", "mendeleev"],
+    "boiling_point": ["crc", "mendeleev"],
+    "critical_temperature": ["crc", "mendeleev"],
+    "triple_point_temperature": ["crc", "mendeleev"],
+    "specific_heat_capacity": ["crc", "mendeleev"],
+    "molar_heat_capacity": ["crc", "mendeleev"],
+    "fusion_heat": ["crc", "mendeleev"],
+    "evaporation_heat": ["crc", "mendeleev"],
+    "heat_of_formation": ["crc", "mendeleev"],
+    "lattice_constant": ["kittel", "icsd_mp"],
+    "lattice_structure": ["kittel", "icsd_mp"],
+    "space_group": ["icsd_mp", "kittel"],
+    "crystal_system": ["icsd_mp", "kittel"],
+    "magnetic_ordering": ["crc", "kittel"],
+    "xray_energy": ["nist_xray_neutron"],
+    "xray_ka1": ["nist_xray_neutron"],
+    "xray_la1": ["nist_xray_neutron"],
+    "neutron_cross_section": ["nist_xray_neutron"],
+    "stable_isotopes_count": ["nubase", "iupac"],
+    "nmr_active": ["nubase", "iupac"],
+    "radioactivity": ["nubase", "iupac"],
+    "miedema_molar_volume": ["miedema", "mendeleev"],
+    "miedema_electron_density": ["miedema", "mendeleev"],
+    "abundance_crust": ["crc", "mendeleev"],
+    "abundance_sea": ["crc", "mendeleev"],
+    "price_per_kg": ["bgs", "mendeleev"],
+    "relative_supply_risk": ["bgs", "mendeleev"],
+    "recycling_rate": ["bgs", "mendeleev"],
+    "atomic_weight": ["iupac", "mendeleev"],
+    "standard_phase": ["iupac", "crc"],
+    "block": ["iupac"],
+    "period": ["iupac"],
+    "discovery_year": ["mendeleev", "crc"],
+}
 
 
 def rgb_to_hex(rgb: Tuple[int, int, int]) -> str:
@@ -180,7 +372,8 @@ def contrast_text_color(bg_hex: str) -> str:
 def compute_scale_bounds(
     values: Sequence[float],
     log_scale: bool = False,
-    clip_outliers: bool = False,
+    clip_low: float = 0.0,
+    clip_high: float = 100.0,
     symmetric_zero: bool = False,
 ) -> Tuple[Optional[float], Optional[float]]:
     clean = [float(v) for v in values if v is not None and not math.isnan(float(v))]
@@ -190,9 +383,11 @@ def compute_scale_bounds(
         return None, None
 
     clean.sort()
-    if clip_outliers and len(clean) >= 10:
-        lo_idx = max(0, int(0.02 * (len(clean) - 1)))
-        hi_idx = min(len(clean) - 1, int(0.98 * (len(clean) - 1)))
+    lo_pct = max(0.0, min(49.0, float(clip_low)))
+    hi_pct = max(lo_pct + 1.0, min(100.0, float(clip_high)))
+    if (lo_pct > 0.0 or hi_pct < 100.0) and len(clean) >= 4:
+        lo_idx = max(0, int(round((lo_pct / 100.0) * (len(clean) - 1))))
+        hi_idx = min(len(clean) - 1, int(round((hi_pct / 100.0) * (len(clean) - 1))))
         vmin, vmax = clean[lo_idx], clean[hi_idx]
     else:
         vmin, vmax = clean[0], clean[-1]
@@ -319,7 +514,14 @@ def export_selection_csv(
     properties: Sequence[Dict[str, Any]],
 ) -> str:
     buf = io.StringIO()
-    cols = ["z", "symbol", "name", "category"] + [p["key"] for p in properties]
+    cols = ["z", "symbol", "name", "category"]
+    for p in properties:
+        if p.get("param_kind") == "variant" and p.get("params"):
+            for opt in p["params"][0]["options"]:
+                if opt["value"] not in cols:
+                    cols.append(opt["value"])
+        elif p["key"] not in cols:
+            cols.append(p["key"])
     writer = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
     writer.writeheader()
     for z in sorted(selected_zs):
