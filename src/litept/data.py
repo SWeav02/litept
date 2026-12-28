@@ -1,4 +1,4 @@
-"""Elemental dataset loader, colormaps, scaling math, and CSV export."""
+"""Elemental dataset loader, colormaps, scaling math, CSV export, and data citations."""
 
 from __future__ import annotations
 
@@ -69,12 +69,6 @@ COLORMAP_STOPS: Dict[str, List[Tuple[float, Tuple[int, int, int]]]] = {
     ],
 }
 
-CATEGORICAL_PALETTE: List[str] = [
-    "#2563EB", "#DC2626", "#16A34A", "#9333EA", "#D97706",
-    "#0891B2", "#DB2777", "#4F46E5", "#65A30D", "#EA580C",
-    "#0D9488", "#7C3AED", "#CA8A04", "#0284C7", "#475569",
-]
-
 PRESET_GROUPS: Dict[str, List[int]] = {
     "3d TM": list(range(21, 31)),
     "4d TM": list(range(39, 49)),
@@ -87,6 +81,65 @@ PRESET_GROUPS: Dict[str, List[int]] = {
     "Lanthanides": list(range(57, 72)),
     "Actinides": list(range(89, 104)),
 }
+
+DATA_REFERENCES: List[Dict[str, str]] = [
+    {
+        "category": "Core Elemental & Atomic Data",
+        "title": "mendeleev — Python Resource for Properties of Chemical Elements, Ions, and Isotopes",
+        "citation": "Mentel, Ł. (2014–2025). mendeleev: A Python resource for properties of chemical elements, ions and isotopes (MIT License).",
+        "coverage": "Atomic weights, ionization energies, electronegativity scales, thermal/physical constants, abundances, and Miedema parameters.",
+        "url": "https://github.com/lmmentel/mendeleev",
+    },
+    {
+        "category": "Core Elemental & Atomic Data",
+        "title": "IUPAC Standard Atomic Weights & CIAAW",
+        "citation": "Prohaska, T. et al. (2022). Standard atomic weights of the elements 2021 (IUPAC Technical Report). Pure and Applied Chemistry, 94(5), 573–600.",
+        "coverage": "Standard atomic weights, element symbols, names, periods, and orbital blocks.",
+        "url": "https://doi.org/10.1515/pac-2019-0603",
+    },
+    {
+        "category": "Electronic & Spectroscopic",
+        "title": "NIST Atomic Spectra Database (ASD)",
+        "citation": "Kramida, A., Ralchenko, Yu., Reader, J., and NIST ASD Team. NIST Atomic Spectra Database (ver. 5.11). National Institute of Standards and Technology, Gaithersburg, MD.",
+        "coverage": "1st, 2nd, and 3rd ionization energies and electron affinities.",
+        "url": "https://physics.nist.gov/asd",
+    },
+    {
+        "category": "Solid-State & Mechanical",
+        "title": "Introduction to Solid State Physics (Kittel)",
+        "citation": "Kittel, C. (2005). Introduction to Solid State Physics (8th ed.). John Wiley & Sons, Hoboken, NJ.",
+        "coverage": "Cohesive energies, bulk moduli, Debye temperatures, crystal lattice constants, and elemental crystal structures.",
+        "url": "https://www.wiley.com/en-us/Introduction+to+Solid+State+Physics%2C+8th+Edition-p-9780471415268",
+    },
+    {
+        "category": "Solid-State & Mechanical",
+        "title": "CRC Handbook of Chemistry and Physics",
+        "citation": "Rumble, J. R. (Ed.). CRC Handbook of Chemistry and Physics (104th ed.). CRC Press / Taylor & Francis.",
+        "coverage": "Young's modulus, work functions (Michaelson), electrical conductivity, linear thermal expansion, melting/boiling points, density, and magnetic ordering at 298 K.",
+        "url": "https://hbcp.chemnetbase.com/",
+    },
+    {
+        "category": "Structural & Crystallography",
+        "title": "International Tables for Crystallography & ICSD / Materials Project",
+        "citation": "Aroyo, M. I. (Ed.) (2016). International Tables for Crystallography, Vol. A: Space-Group Symmetry (6th ed.). Wiley / IUCr; Jain, A. et al. (2013). APL Materials, 1(1), 011002.",
+        "coverage": "Ambient-pressure Hermann–Mauguin space group symbols, ITA space group numbers (1–230), and parent crystal systems.",
+        "url": "https://doi.org/10.1063/1.4812323",
+    },
+    {
+        "category": "Atomic & Covalent Radii",
+        "title": "Pyykkö Covalent Radii & Rahm Atomic Radii",
+        "citation": "Pyykkö, P. & Atsumi, M. (2009). Chem. Eur. J., 15, 186–197; Rahm, M., Hoffmann, R., & Ashcroft, N. W. (2016). Chem. Eur. J., 22, 14625–14632.",
+        "coverage": "Single, double, and triple covalent radii; non-bonded atomic radii; van der Waals radii (Alvarez, Bondi, Batsanov, UFF).",
+        "url": "https://doi.org/10.1002/chem.200800987",
+    },
+    {
+        "category": "Alloying & Miedema Model",
+        "title": "Cohesion in Metals: Transition Metal Alloys",
+        "citation": "de Boer, F. R., Boom, R., Mattens, W. C. M., Miedema, A. R., & Niessen, A. K. (1988). Cohesion in Metals: Transition Metal Alloys. North-Holland, Amsterdam.",
+        "coverage": "Miedema molar volume, electron density at Wigner–Seitz cell boundary, and chemical potential.",
+        "url": "https://www.sciencedirect.com/bookseries/cohesion-and-structure",
+    },
+]
 
 
 def rgb_to_hex(rgb: Tuple[int, int, int]) -> str:

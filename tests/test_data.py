@@ -1,4 +1,4 @@
-"""Unit tests for LitePT dataset integrity, colormaps, scaling, and CSV export."""
+"""Unit tests for LitePT dataset integrity, structural properties, colormaps, and CSV export."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import pytest
 
 from litept.data import (
     COLORMAP_STOPS,
+    DATA_REFERENCES,
     PRESET_GROUPS,
     compute_scale_bounds,
     contrast_text_color,
@@ -21,16 +22,27 @@ from litept.data import (
 def test_load_embedded_database() -> None:
     elements, properties = load_element_database()
     assert len(elements) == 118
-    assert len(properties) >= 60
+    assert len(properties) >= 70
 
     by_z = {e["z"]: e for e in elements}
     assert by_z[1]["symbol"] == "H"
     assert by_z[26]["symbol"] == "Fe"
     assert by_z[118]["symbol"] == "Og"
 
-    # Verify solid-state supplement values are present
+    # Solid-state supplement & structural properties
     assert by_z[26]["cohesive_energy"] == pytest.approx(4.28)
     assert by_z[74]["cohesive_energy"] == pytest.approx(8.90)
+    assert by_z[26]["space_group"] == "Im-3m (229)"
+    assert by_z[26]["crystal_system"] == "Cubic"
+    assert by_z[26]["magnetic_ordering"] == "Ferromagnetic"
+    assert by_z[80]["standard_phase"] == "Liquid"
+    assert by_z[92]["radioactivity"] == "Radioactive"
+
+
+def test_references_catalog() -> None:
+    assert len(DATA_REFERENCES) >= 6
+    for ref in DATA_REFERENCES:
+        assert ref["title"] and ref["citation"] and ref["url"].startswith("https://")
 
 
 def test_grid_coords_unique_for_all_elements() -> None:
@@ -76,6 +88,6 @@ def test_export_selection_csv() -> None:
     by_z = {e["z"]: e for e in elements}
     csv_text = export_selection_csv(PRESET_GROUPS["3d TM"], by_z, properties)
     lines = csv_text.strip().splitlines()
-    assert len(lines) == 11  # header + 10 3d transition metals
+    assert len(lines) == 11
     assert lines[0].startswith("z,symbol,name,category,")
     assert any(",Fe,Iron," in line for line in lines)

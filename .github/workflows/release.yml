@@ -54,7 +54,7 @@ jobs:
       - name: Install build & verification dependencies
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends python3 python3-pyqt6 dpkg-dev libegl1 libgl1 libxkbcommon0
+          apt-get install -y --no-install-recommends python3 dpkg-dev python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
 
       - name: Build .deb package
         run: |
@@ -62,8 +62,6 @@ jobs:
           ./packaging/linux/build_deb.sh "${{ needs.resolve-version.outputs.version }}"
 
       - name: Install & smoke-test .deb package
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: |
           apt-get install -y ./dist/litept_${{ needs.resolve-version.outputs.version }}_all.deb
           litept --version
@@ -84,19 +82,16 @@ jobs:
 
       - name: Install build & verification dependencies
         run: |
-          dnf install -y rpm-build python3 python3-pyqt6 mesa-libEGL mesa-libGL libxkbcommon
+          dnf install -y rpm-build python3 python3-gobject gtk3 webkit2gtk4.1
 
       - name: Build .rpm package
         run: |
           chmod +x packaging/linux/build_rpm.sh
           ./packaging/linux/build_rpm.sh "${{ needs.resolve-version.outputs.version }}"
-          # Normalize filename without distro suffix for clean release download URLs
           mv dist/litept-${{ needs.resolve-version.outputs.version }}-1*.noarch.rpm \
              dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
 
       - name: Install & smoke-test .rpm package
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: |
           dnf install -y ./dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
           litept --version
@@ -117,15 +112,13 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Install PyQt6 & PyInstaller
-        run: python -m pip install --upgrade PyQt6 pyinstaller
+      - name: Install pywebview & PyInstaller
+        run: python -m pip install --upgrade pywebview pyinstaller
 
       - name: Bundle application with PyInstaller
         run: pyinstaller --noconfirm packaging/windows/litept.spec
 
       - name: Smoke-test bundled Windows executable
-        env:
-          QT_QPA_PLATFORM: offscreen
         run: .\dist\litept\litept.exe --self-test
 
       - name: Build Windows installer with Inno Setup

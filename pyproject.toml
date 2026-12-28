@@ -10,10 +10,10 @@ readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.10"
 authors = [{ name = "SWeav02" }]
-keywords = ["periodic-table", "chemistry", "physics", "materials-science", "heatmap", "pyqt6"]
+keywords = ["periodic-table", "chemistry", "physics", "materials-science", "heatmap", "crystallography"]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
-    "Environment :: X11 Applications :: Qt",
+    "Environment :: X11 Applications :: GTK",
     "Environment :: Win32 (MS Windows)",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
@@ -24,8 +24,10 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Chemistry",
     "Topic :: Scientific/Engineering :: Physics",
 ]
+# Linux uses pre-installed system python3-gi + gir1.2-webkit2-4.1;
+# Windows uses pre-installed Microsoft Edge WebView2 via pywebview.
 dependencies = [
-    "PyQt6>=6.4",
+    'pywebview>=5.0; sys_platform == "win32"',
 ]
 
 [project.urls]
@@ -45,6 +47,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "litept.resources" = ["elements.json.gz"]
+"litept.web" = ["index.html", "style.css", "app.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

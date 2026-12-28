@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds a lightweight, standalone Debian/Ubuntu (.deb) package for LitePT.
+# Uses pre-installed GTK3 + WebKitGTK 4.1 (zero PyQt6 bloat).
 # Output: dist/litept_<version>_all.deb
 
 set -euo pipefail
@@ -25,7 +26,7 @@ mkdir -p \
     "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps" \
     "${STAGE_DIR}/usr/share/icons/hicolor/256x256/apps"
 
-# 1. Python package + compact embedded dataset (exclude __pycache__)
+# 1. Python package + embedded dataset + static web UI (exclude __pycache__)
 cp -a "${ROOT_DIR}/src/litept" "${STAGE_DIR}/usr/share/${PKG_NAME}/litept"
 find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type d -name "__pycache__" -exec rm -rf {} +
 find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type f -name "*.pyc" -delete
@@ -77,14 +78,15 @@ Section: science
 Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_KB}
-Depends: python3 (>= 3.10), python3-pyqt6
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
 Homepage: https://github.com/SWeav02/litept
 Maintainer: SWeav02 <https://github.com/SWeav02/litept/issues>
 Description: Lightweight Periodic Table Elemental & Solid-State Heatmap GUI
- Visualize heatmaps of 65+ elemental and solid-state material properties across
- all 118 elements or rescaled across selected subsets, with side-by-side bar
- charts, sortable comparison tables, live OS light/dark theme sync, and CSV
- export. Fully offline with an embedded 21 KB dataset.
+ Visualize heatmaps and proportional-ball charts of 70+ elemental, structural,
+ and solid-state properties across all 118 elements, including crystal-system
+ grouped space groups, side-by-side comparison tables, session persistence,
+ built-in scientific citations, live OS light/dark theme sync, and CSV export.
+ Uses the OS-maintained WebKitGTK WebView with an embedded 23 KB dataset.
 EOF
 
 dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUT_DEB}"

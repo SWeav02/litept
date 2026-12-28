@@ -9,19 +9,22 @@ Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch
 Requires:       python3 >= 3.10
-Requires:       python3-pyqt6
+Requires:       python3-gobject
+Requires:       gtk3
+Requires:       webkit2gtk4.1
 
 %description
-Visualize heatmaps of 65+ elemental and solid-state material properties across
-all 118 elements or rescaled across selected subsets, with side-by-side bar
-charts, sortable comparison tables, live OS light/dark theme sync, and CSV
-export. Fully offline with an embedded 21 KB dataset.
+Visualize heatmaps and proportional-ball charts of 70+ elemental, structural,
+and solid-state properties across all 118 elements, including crystal-system
+grouped space groups, side-by-side comparison tables, session persistence,
+built-in scientific citations, live OS light/dark theme sync, and CSV export.
+Uses the OS-maintained WebKitGTK WebView with an embedded 23 KB dataset.
 
 %prep
 %setup -q
 
 %build
-# Pure Python + embedded dataset; no compilation step required.
+# Pure Python + embedded dataset + static WebView UI; no compilation required.
 
 %install
 mkdir -p %{buildroot}/usr/bin

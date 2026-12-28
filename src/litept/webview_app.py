@@ -1,0 +1,272 @@
+"""
+Native System WebView shell for LitePT.
+
+- Linux (Debian/Ubuntu/Fedora): Uses pre-installed GTK 3 + WebKitGTK 4.1 (`python3-gi`).
+- Windows 10/11: Uses pre-installed Microsoft Edge WebView2 via `pywebview`.
+"""
+
+from __future__ import annotations
+
+import importlib.resources as pkg_resources
+import json
+import sys
+import webbrowser
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from litept import APP_ID, APP_TITLE, __version__
+from litept.data import DATA_REFERENCES, PRESET_GROUPS, load_element_database
+from litept.settings import load_settings, save_settings
+
+
+def _read_web_asset(filename: str) -> str:
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidate = Path(meipass) / "litept" / "web" / filename
+        if candidate.is_file():
+            return candidate.read_text(encoding="utf-8")
+    return pkg_resources.files("litept.web").joinpath(filename).read_text(encoding="utf-8")
+
+
+def _find_icon_path() -> Optional[Path]:
+    candidates = [
+        Path(f"/usr/share/icons/hicolor/256x256/apps/{APP_ID}.png"),
+        Path(__file__).resolve().parent.parent.parent / "assets" / f"{APP_ID}.png",
+    ]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidates.insert(0, Path(meipass) / "assets" / f"{APP_ID}.png")
+    for p in candidates:
+        if p.is_file():
+            return p
+    return None
+
+
+def build_app_html(
+    settings_override: Optional[Dict[str, Any]] = None,
+    theme_override: Optional[str] = None,
+) -> str:
+    """Assemble a self-contained offline HTML document with embedded CSS, JS, and dataset."""
+    elements, properties = load_element_database()
+    settings = load_settings()
+    if settings_override:
+        settings.update(settings_override)
+    if theme_override and theme_override in ("auto", "light", "dark"):
+        settings["themeMode"] = theme_override
+
+    bootstrap = {
+        "version": __version__,
+        "elements": elements,
+        "properties": properties,
+        "presets": PRESET_GROUPS,
+        "references": DATA_REFERENCES,
+        "settings": settings,
+        "platform": sys.platform,
+    }
+    # Escape </script> defensively
+    boot_json = json.dumps(bootstrap, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+
+    html_tpl = _read_web_asset("index.html")
+    css = _read_web_asset("style.css")
+    js = _read_web_asset("app.js")
+
+    return (
+        html_tpl
+        .replace("/*__LITEPT_CSS__*/", css)
+        .replace("/*__LITEPT_BOOTSTRAP__*/", f"window.__LITEPT_BOOTSTRAP__ = {boot_json};")
+        .replace("/*__LITEPT_JS__*/", js)
+    )
+
+
+def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gdk, GLib, Gtk, WebKit2  # type: ignore[import-untyped]
+
+    GLib.set_prgname(APP_ID)
+    GLib.set_application_name("LitePT")
+
+    win = Gtk.Window(title=APP_TITLE)
+    win.set_wmclass(APP_ID, APP_ID)
+    win.set_default_size(
+        max(1024, int(settings.get("windowWidth", 1360))),
+        max(680, int(settings.get("windowHeight", 880))),
+    )
+    win.set_size_request(980, 640)
+
+    icon_path = _find_icon_path()
+    if icon_path:
+        try:
+            win.set_icon_from_file(str(icon_path))
+        except Exception:
+            pass
+
+    ucm = WebKit2.UserContentManager()
+    ucm.register_script_message_handler("litept")
+
+    def on_js_message(_manager: Any, js_result: Any) -> None:
+        try:
+            raw = js_result.get_js_value().to_string()
+            msg = json.loads(raw)
+        except Exception:
+            return
+        action = msg.get("action")
+        if action == "save_settings":
+            save_settings(msg.get("data", {}))
+        elif action == "copy_text":
+            cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            cb.set_text(str(msg.get("text", "")), -1)
+            cb.store()
+        elif action == "export_csv":
+            dialog = Gtk.FileChooserDialog(
+                title="Export Comparison CSV",
+                parent=win,
+                action=Gtk.FileChooserAction.SAVE,
+            )
+            dialog.add_buttons(
+                Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
+                Gtk.STOCK_SAVE, Gtk.ResponseType.OK,
+            )
+            dialog.set_do_overwrite_confirmation(True)
+            dialog.set_current_name(str(msg.get("filename", "litept_comparison.csv")))
+            resp = dialog.run()
+            if resp == Gtk.ResponseType.OK:
+                dest = dialog.get_filename()
+                if dest:
+                    Path(dest).write_text(str(msg.get("content", "")), encoding="utf-8")
+            dialog.destroy()
+        elif action == "open_url":
+            url = str(msg.get("url", ""))
+            if url.startswith(("https://", "http://")):
+                webbrowser.open(url)
+
+    ucm.connect("script-message-received::litept", on_js_message)
+
+    webview = WebKit2.WebView.new_with_user_content_manager(ucm)
+    wk_settings = webview.get_settings()
+    wk_settings.set_enable_developer_extras(False)
+    wk_settings.set_enable_smooth_scrolling(True)
+
+    # Suppress default browser context menu for native app feel
+    webview.connect("context-menu", lambda *_args: True)
+
+    webview.load_html(html, "litept://app/")
+    win.add(webview)
+
+    def on_delete(_widget: Any, _event: Any) -> bool:
+        w, h = win.get_size()
+        save_settings({"windowWidth": w, "windowHeight": h})
+        Gtk.main_quit()
+        return False
+
+    win.connect("delete-event", on_delete)
+    win.show_all()
+    Gtk.main()
+    return 0
+
+
+def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
+    import webview  # type: ignore[import-untyped]
+
+    window_holder: Dict[str, Any] = {}
+
+    class BridgeApi:
+        def save_settings(self, data: Dict[str, Any]) -> None:
+            save_settings(data)
+
+        def copy_text(self, text: str) -> None:
+            # Windows native clipboard via tkinter-free ctypes fallback or pywebview JS clipboard
+            if sys.platform == "win32":
+                try:
+                    import subprocess
+                    subprocess.run(["clip"], input=text.encode("utf-16le"), check=False)
+                except Exception:
+                    pass
+
+        def export_csv(self, filename: str, content: str) -> bool:
+            win = window_holder.get("win")
+            if not win:
+                return False
+            result = win.create_file_dialog(
+                webview.SAVE_DIALOG,
+                save_filename=filename,
+                file_types=("CSV Files (*.csv)", "All Files (*.*)"),
+            )
+            if not result:
+                return False
+            dest = result[0] if isinstance(result, (list, tuple)) else result
+            if dest:
+                Path(dest).write_text(content, encoding="utf-8")
+                return True
+            return False
+
+        def open_url(self, url: str) -> None:
+            if url.startswith(("https://", "http://")):
+                webbrowser.open(url)
+
+    api = BridgeApi()
+    win = webview.create_window(
+        APP_TITLE,
+        html=html,
+        width=max(1024, int(settings.get("windowWidth", 1360))),
+        height=max(680, int(settings.get("windowHeight", 880))),
+        min_size=(980, 640),
+        js_api=api,
+    )
+    window_holder["win"] = win
+
+    def on_closing() -> None:
+        try:
+            save_settings({"windowWidth": int(win.width), "windowHeight": int(win.height)})
+        except Exception:
+            pass
+
+    win.events.closing += on_closing
+    webview.start(gui="edgechromium" if sys.platform == "win32" else None)
+    return 0
+
+
+def verify_native_backend() -> str:
+    """Verify the OS-native WebView backend is importable (used by --self-test)."""
+    if sys.platform == "linux":
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("WebKit2", "4.1")
+        from gi.repository import Gtk, WebKit2  # type: ignore[import-untyped]
+
+        return f"GTK {Gtk.get_major_version()}.{Gtk.get_minor_version()} + WebKit2 {WebKit2.get_major_version()}.{WebKit2.get_minor_version()}"
+
+    import webview  # type: ignore[import-untyped]
+
+    return f"pywebview {getattr(webview, '__version__', 'installed')}"
+
+
+def launch_app(theme_override: Optional[str] = None) -> int:
+    """Launch LitePT using the native OS WebView."""
+    settings = load_settings()
+    html = build_app_html(theme_override=theme_override)
+
+    if sys.platform == "linux":
+        try:
+            return _run_linux_webkit(html, settings)
+        except (ImportError, ValueError) as exc:
+            print(
+                f"Error: WebKitGTK 4.1 / GTK3 bindings not found ({exc}).\n"
+                "  Debian/Ubuntu: sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1\n"
+                "  Fedora:        sudo dnf install python3-gobject gtk3 webkit2gtk4.1",
+                file=sys.stderr,
+            )
+            return 1
+
+    try:
+        return _run_pywebview(html, settings)
+    except ImportError as exc:
+        print(
+            f"Error: pywebview is not installed ({exc}).\n"
+            "  Windows: pip install pywebview",
+            file=sys.stderr,
+        )
+        return 1

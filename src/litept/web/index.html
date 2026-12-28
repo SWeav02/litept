@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LitePT — Periodic Table Heatmap</title>
+  <style>
+/*__LITEPT_CSS__*/
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- 1. Top Toolbar -->
+    <header class="card toolbar">
+      <div class="ctrl-group grow">
+        <label class="ctrl-label" for="prop-select">Property</label>
+        <select id="prop-select" class="select prop-select"></select>
+      </div>
+
+      <div class="ctrl-group" id="viz-mode-wrap" title="Visualization mode for continuous numeric properties">
+        <div class="segmented" id="viz-mode-group">
+          <button type="button" class="seg-btn active" data-viz="heatmap">Heatmap</button>
+          <button type="button" class="seg-btn" data-viz="balls">Balls</button>
+          <button type="button" class="seg-btn" data-viz="hybrid">Color+Size</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group" id="cmap-wrap">
+        <label class="ctrl-label" for="cmap-select">Map</label>
+        <select id="cmap-select" class="select cmap-select"></select>
+      </div>
+
+      <label class="chk-label" id="log-wrap">
+        <input type="checkbox" id="log-chk" />
+        <span>Log10</span>
+      </label>
+
+      <label class="chk-label" id="clip-wrap">
+        <input type="checkbox" id="clip-chk" />
+        <span>Clip 2–98%</span>
+      </label>
+
+      <div class="segmented" id="scope-group">
+        <button type="button" class="seg-btn active" data-scope="bulk">Bulk</button>
+        <button type="button" class="seg-btn" data-scope="subset">Selected</button>
+      </div>
+
+      <input id="search-input" class="input search-input" type="text" placeholder="Find Fe, 26..." autocomplete="off" />
+
+      <select id="theme-select" class="select theme-select" title="Theme (Auto follows OS light/dark setting live)">
+        <option value="auto">Auto</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+
+      <button type="button" id="sources-btn" class="btn icon-btn" title="Data Sources & References">
+        <span class="info-dot">i</span> Sources
+      </button>
+    </header>
+
+    <!-- 2. Quick-Select Preset Chips -->
+    <section class="card preset-bar">
+      <span class="preset-label">Quick Select:</span>
+      <div id="preset-chips" class="chip-row"></div>
+      <button type="button" id="clear-btn" class="chip clear-chip">Clear</button>
+      <div class="spacer"></div>
+      <span id="sel-badge" class="sel-badge">Selected: 0 (Bulk)</span>
+    </section>
+
+    <!-- 3. Periodic Table Canvas -->
+    <main class="card ptable-card">
+      <div id="ptable-grid" class="ptable-grid">
+        <div id="ptable-legend" class="ptable-legend"></div>
+      </div>
+    </main>
+
+    <!-- 4. Bottom Comparison Split -->
+    <section class="bottom-split">
+      <!-- Left: Horizontal Bar Chart -->
+      <div class="card chart-card">
+        <div class="card-header">
+          <span id="chart-title" class="card-title">Selected Elements Comparison</span>
+          <div class="segmented small" id="sort-group">
+            <button type="button" class="seg-btn active" data-sort="value">Sort: Value</button>
+            <button type="button" class="seg-btn" data-sort="z">Sort: Z</button>
+          </div>
+        </div>
+        <div id="bar-chart" class="bar-chart"></div>
+      </div>
+
+      <!-- Right: Tabs (Comparison Table / Element Inspector) -->
+      <div class="card tabs-card">
+        <div class="tab-bar">
+          <button type="button" class="tab-btn active" data-tab="table">Comparison Table</button>
+          <button type="button" class="tab-btn" data-tab="inspector">Element Inspector</button>
+          <div class="spacer"></div>
+          <div id="table-actions" class="tab-actions">
+            <button type="button" id="copy-csv-btn" class="btn small">Copy CSV</button>
+            <button type="button" id="export-csv-btn" class="btn small">Export CSV…</button>
+          </div>
+          <div id="inspector-actions" class="tab-actions hidden">
+            <input id="insp-filter" class="input small" type="text" placeholder="Filter properties..." />
+          </div>
+        </div>
+
+        <div id="tab-table" class="tab-pane active">
+          <div class="table-scroll">
+            <table id="comp-table" class="data-table"></table>
+          </div>
+        </div>
+
+        <div id="tab-inspector" class="tab-pane">
+          <div id="insp-header" class="insp-header">Iron (Fe, Z = 26)</div>
+          <div class="table-scroll">
+            <table id="insp-table" class="data-table">
+              <thead>
+                <tr>
+                  <th>Category</th>
+                  <th>Property</th>
+                  <th class="num">Value</th>
+                </tr>
+              </thead>
+              <tbody id="insp-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Status Bar -->
+    <footer class="status-bar">
+      <span id="status-text">Ready</span>
+      <span id="status-meta" class="status-meta"></span>
+    </footer>
+  </div>
+
+  <!-- References & Sources Modal -->
+  <div id="sources-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sources-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="sources-title">Data Sources &amp; References</h2>
+          <p class="modal-subtitle">Primary scientific references underlying LitePT's offline dataset</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="copy-citations-btn" class="btn small">Copy Citations</button>
+          <button type="button" id="close-sources-btn" class="btn small">Close</button>
+        </div>
+      </div>
+      <div id="sources-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+/*__LITEPT_BOOTSTRAP__*/
+/*__LITEPT_JS__*/
+  </script>
+</body>
+</html>

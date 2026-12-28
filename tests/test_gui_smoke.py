@@ -1,44 +1,44 @@
-"""Headless Qt6 GUI smoke tests for LitePT."""
+"""Smoke tests for LitePT settings persistence, WebView HTML bundle, and native backend."""
 
 from __future__ import annotations
 
-import os
+from pathlib import Path
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-
-from PyQt6.QtWidgets import QApplication
-
-from litept.data import load_element_database
-from litept.icons import build_app_icon
-from litept.window import LitePTWindow
+from litept.settings import DEFAULT_SETTINGS, load_settings, save_settings
+from litept.webview_app import build_app_html, verify_native_backend
 
 
-def test_window_renders_light_and_dark() -> None:
-    app = QApplication.instance() or QApplication(["litept-test"])
-    elements, properties = load_element_database()
-    icon = build_app_icon()
-    assert not icon.isNull()
+def test_settings_persistence_roundtrip(tmp_path: Path) -> None:
+    cfg_file = tmp_path / "settings.json"
+    initial = load_settings(cfg_file)
+    assert initial["colormap"] == DEFAULT_SETTINGS["colormap"]
 
-    win = LitePTWindow(app, elements, properties, icon, initial_theme="Dark")
-    win.resize(1200, 800)
-    win._apply_preset("3d TM")
-    win.show()
-    app.processEvents()
+    save_settings(
+        {
+            "property": "space_group",
+            "colormap": "cividis",
+            "vizMode": "balls",
+            "selectedZs": [26, 29, 79],
+            "themeMode": "dark",
+        },
+        cfg_file,
+    )
+    loaded = load_settings(cfg_file)
+    assert loaded["property"] == "space_group"
+    assert loaded["colormap"] == "cividis"
+    assert loaded["vizMode"] == "balls"
+    assert loaded["selectedZs"] == [26, 29, 79]
+    assert loaded["themeMode"] == "dark"
 
-    assert len(win.selected_zs) == 10
-    assert win.comp_table.rowCount() == 10
-    assert win.insp_table.rowCount() > 0
 
-    pm_dark = win.grab()
-    assert pm_dark.width() >= 1040 and pm_dark.height() >= 700
+def test_html_bundle_contains_ui_and_data() -> None:
+    html = build_app_html(theme_override="dark")
+    assert "window.__LITEPT_BOOTSTRAP__" in html
+    assert "Fm-3m (225)" in html
+    assert "Data Sources &amp; References" in html
+    assert "viz-mode-group" in html
 
-    win._on_theme_mode_changed("Light")
-    win.log_chk.setChecked(True)
-    app.processEvents()
 
-    pm_light = win.grab()
-    assert pm_light.width() >= 1040 and pm_light.height() >= 700
-
-    win._clear_selection()
-    assert len(win.selected_zs) == 0
-    win.close()
+def test_native_webview_backend_available() -> None:
+    info = verify_native_backend()
+    assert info and len(info) > 3

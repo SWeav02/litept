@@ -52,11 +52,10 @@ jobs:
     steps:
       - name: Download & test released .deb on ${{ matrix.image }}
         env:
-          QT_QPA_PLATFORM: offscreen
           TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends curl ca-certificates libegl1 libgl1 libxkbcommon0
+          apt-get install -y --no-install-recommends curl ca-certificates
           VER="${TAG#v}"
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept_${VER}_all.deb" -o /tmp/litept.deb
           apt-get install -y /tmp/litept.deb
@@ -72,10 +71,9 @@ jobs:
     steps:
       - name: Download & test released .rpm on fedora:latest
         env:
-          QT_QPA_PLATFORM: offscreen
           TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
         run: |
-          dnf install -y curl mesa-libEGL mesa-libGL libxkbcommon
+          dnf install -y curl
           VER="${TAG#v}"
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept-${VER}-1.noarch.rpm" -o /tmp/litept.rpm
           dnf install -y /tmp/litept.rpm
@@ -107,8 +105,8 @@ jobs:
 
           echo "Release ${LATEST_TAG} failed OS check (deb=${DEB_OUTCOME}, rpm=${RPM_OUTCOME}). Testing current main..."
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends python3-pyqt6 libegl1 libgl1 libxkbcommon0
-          if QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 -m litept --self-test; then
+          sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
+          if PYTHONPATH=src python3 -m litept --self-test; then
             echo "Current main passes self-test! Bumping patch version to ${NEXT_VER} for self-release."
             python3 -c "
           import pathlib, re
