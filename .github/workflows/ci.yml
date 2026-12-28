@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system PyQt6 & pytest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pyqt6 python3-pytest libegl1 libgl1 libxkbcommon0
+
+      - name: Run unit & headless GUI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: src
+        run: |
+          pytest -v
+          python3 -m litept --self-test
+
+      - name: Verify Debian package build
+        run: |
+          chmod +x packaging/linux/build_deb.sh
+          ./packaging/linux/build_deb.sh
+          dpkg-deb -I dist/litept_*_all.deb
+          dpkg-deb -c dist/litept_*_all.deb
+
+  test-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyQt6 & pytest
+        run: python -m pip install --upgrade PyQt6 pytest
+
+      - name: Run unit & headless GUI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+          PYTHONPATH: src
+        run: |
+          pytest -v
+          python -m litept --self-test

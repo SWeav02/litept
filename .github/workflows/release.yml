@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.1). Leave blank to use src/litept/__init__.py."
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  resolve-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      tag: ${{ steps.ver.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: ver
+        shell: bash
+        run: |
+          INPUT_VER="${{ inputs.version }}"
+          if [[ -n "$INPUT_VER" ]]; then
+            VER="${INPUT_VER#v}"
+          elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('src/litept/__init__.py').read_text()).group(1))")"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: ${VER} (tag: v${VER})"
+
+  build-deb:
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    container:
+      image: debian:stable
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build & verification dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 python3-pyqt6 dpkg-dev libegl1 libgl1 libxkbcommon0
+
+      - name: Build .deb package
+        run: |
+          chmod +x packaging/linux/build_deb.sh
+          ./packaging/linux/build_deb.sh "${{ needs.resolve-version.outputs.version }}"
+
+      - name: Install & smoke-test .deb package
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          apt-get install -y ./dist/litept_${{ needs.resolve-version.outputs.version }}_all.deb
+          litept --version
+          litept --self-test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-deb
+          path: dist/litept_*_all.deb
+
+  build-rpm:
+    needs: resolve-version
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build & verification dependencies
+        run: |
+          dnf install -y rpm-build python3 python3-pyqt6 mesa-libEGL mesa-libGL libxkbcommon
+
+      - name: Build .rpm package
+        run: |
+          chmod +x packaging/linux/build_rpm.sh
+          ./packaging/linux/build_rpm.sh "${{ needs.resolve-version.outputs.version }}"
+          # Normalize filename without distro suffix for clean release download URLs
+          mv dist/litept-${{ needs.resolve-version.outputs.version }}-1*.noarch.rpm \
+             dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
+
+      - name: Install & smoke-test .rpm package
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dnf install -y ./dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
+          litept --version
+          litept --self-test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-rpm
+          path: dist/litept-*.noarch.rpm
+
+  build-windows:
+    needs: resolve-version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PyQt6 & PyInstaller
+        run: python -m pip install --upgrade PyQt6 pyinstaller
+
+      - name: Bundle application with PyInstaller
+        run: pyinstaller --noconfirm packaging/windows/litept.spec
+
+      - name: Smoke-test bundled Windows executable
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: .\dist\litept\litept.exe --self-test
+
+      - name: Build Windows installer with Inno Setup
+        run: |
+          iscc /DAppVersion=${{ needs.resolve-version.outputs.version }} packaging\windows\installer.iss
+          dir dist\litept-*-windows-setup.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-windows
+          path: dist/litept-*-windows-setup.exe
+
+  publish-release:
+    needs: [resolve-version, build-deb, build-rpm, build-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve-version.outputs.tag }}
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --title "LitePT v${VERSION}" \
+              --generate-notes
+          fi

@@ -1,0 +1,145 @@
+name: OS Compatibility & Self-Release
+
+on:
+  schedule:
+    # Run on the 1st of every month at 06:00 UTC to detect OS/runtime changes early
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  check-latest-release:
+    runs-on: ubuntu-latest
+    outputs:
+      has_release: ${{ steps.info.outputs.has_release }}
+      latest_tag: ${{ steps.info.outputs.latest_tag }}
+      next_version: ${{ steps.info.outputs.next_version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: info
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          LATEST_TAG="$(gh release view --json tagName -q .tagName 2>/dev/null || true)"
+          if [[ -z "$LATEST_TAG" ]]; then
+            echo "has_release=false" >> "$GITHUB_OUTPUT"
+            echo "latest_tag=" >> "$GITHUB_OUTPUT"
+            echo "next_version=1.0.0" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          VER="${LATEST_TAG#v}"
+          IFS='.' read -r MAJ MIN PAT <<< "$VER"
+          NEXT_VER="${MAJ}.${MIN}.$((PAT + 1))"
+          echo "has_release=true" >> "$GITHUB_OUTPUT"
+          echo "latest_tag=${LATEST_TAG}" >> "$GITHUB_OUTPUT"
+          echo "next_version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
+          echo "Latest release: ${LATEST_TAG}, next patch: ${NEXT_VER}"
+
+  verify-release-deb:
+    needs: check-latest-release
+    if: needs.check-latest-release.outputs.has_release == 'true'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:stable", "debian:testing", "ubuntu:latest"]
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - name: Download & test released .deb on ${{ matrix.image }}
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends curl ca-certificates libegl1 libgl1 libxkbcommon0
+          VER="${TAG#v}"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept_${VER}_all.deb" -o /tmp/litept.deb
+          apt-get install -y /tmp/litept.deb
+          litept --self-test
+
+  verify-release-rpm:
+    needs: check-latest-release
+    if: needs.check-latest-release.outputs.has_release == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:latest
+    steps:
+      - name: Download & test released .rpm on fedora:latest
+        env:
+          QT_QPA_PLATFORM: offscreen
+          TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
+        run: |
+          dnf install -y curl mesa-libEGL mesa-libGL libxkbcommon
+          VER="${TAG#v}"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept-${VER}-1.noarch.rpm" -o /tmp/litept.rpm
+          dnf install -y /tmp/litept.rpm
+          litept --self-test
+
+  evaluate-and-remediate:
+    needs: [check-latest-release, verify-release-deb, verify-release-rpm]
+    if: always() && needs.check-latest-release.outputs.has_release == 'true'
+    runs-on: ubuntu-latest
+    outputs:
+      should_release: ${{ steps.decide.outputs.should_release }}
+      release_version: ${{ steps.decide.outputs.release_version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEB_OUTCOME: ${{ needs.verify-release-deb.result }}
+          RPM_OUTCOME: ${{ needs.verify-release-rpm.result }}
+          LATEST_TAG: ${{ needs.check-latest-release.outputs.latest_tag }}
+          NEXT_VER: ${{ needs.check-latest-release.outputs.next_version }}
+        run: |
+          if [[ "$DEB_OUTCOME" == "success" && "$RPM_OUTCOME" == "success" ]]; then
+            echo "All OS compatibility checks passed for ${LATEST_TAG}. No new release needed."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "Release ${LATEST_TAG} failed OS check (deb=${DEB_OUTCOME}, rpm=${RPM_OUTCOME}). Testing current main..."
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends python3-pyqt6 libegl1 libgl1 libxkbcommon0
+          if QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 -m litept --self-test; then
+            echo "Current main passes self-test! Bumping patch version to ${NEXT_VER} for self-release."
+            python3 -c "
+          import pathlib, re
+          p = pathlib.Path('src/litept/__init__.py')
+          p.write_text(re.sub(r'__version__\s*=\s*\"[^\"]+\"', '__version__ = \"${NEXT_VER}\"', p.read_text()))
+          "
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add src/litept/__init__.py
+            git commit -m "chore(release): auto-bump to v${NEXT_VER} for OS compatibility"
+            git tag "v${NEXT_VER}"
+            git push origin HEAD:main "v${NEXT_VER}"
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "release_version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
+          else
+            echo "Current main also failed. Opening/updating os-compatibility issue."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            EXISTING="$(gh issue list --label os-compatibility --state open --json number -q '.[0].number' || true)"
+            BODY="Automated OS compatibility check detected a failure on \`${LATEST_TAG}\` (deb: \`${DEB_OUTCOME}\`, rpm: \`${RPM_OUTCOME}\`) and \`main\` also failed self-test. See run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            if [[ -n "$EXISTING" ]]; then
+              gh issue comment "$EXISTING" --body "$BODY"
+            else
+              gh label create os-compatibility --color D93F0B --description "Automated OS update compatibility alert" 2>/dev/null || true
+              gh issue create --title "OS Compatibility Alert (${LATEST_TAG})" --label os-compatibility --body "$BODY"
+            fi
+          fi
+
+  auto-release:
+    needs: evaluate-and-remediate
+    if: needs.evaluate-and-remediate.outputs.should_release == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      version: ${{ needs.evaluate-and-remediate.outputs.release_version }}
+    secrets: inherit

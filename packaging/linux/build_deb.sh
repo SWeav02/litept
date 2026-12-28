@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Builds a lightweight, standalone Debian/Ubuntu (.deb) package for LitePT.
+# Output: dist/litept_<version>_all.deb
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+
+PKG_NAME="litept"
+VERSION="${1:-$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', (pathlib.Path('${ROOT_DIR}/src/litept/__init__.py')).read_text()).group(1))")}"
+ARCH="all"
+
+STAGE_DIR="${ROOT_DIR}/build/deb_stage/${PKG_NAME}_${VERSION}_${ARCH}"
+DIST_DIR="${ROOT_DIR}/dist"
+OUT_DEB="${DIST_DIR}/${PKG_NAME}_${VERSION}_${ARCH}.deb"
+
+mkdir -p "${DIST_DIR}"
+rm -rf "${STAGE_DIR}"
+mkdir -p \
+    "${STAGE_DIR}/DEBIAN" \
+    "${STAGE_DIR}/usr/bin" \
+    "${STAGE_DIR}/usr/share/${PKG_NAME}" \
+    "${STAGE_DIR}/usr/share/applications" \
+    "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps" \
+    "${STAGE_DIR}/usr/share/icons/hicolor/256x256/apps"
+
+# 1. Python package + compact embedded dataset (exclude __pycache__)
+cp -a "${ROOT_DIR}/src/litept" "${STAGE_DIR}/usr/share/${PKG_NAME}/litept"
+find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type d -name "__pycache__" -exec rm -rf {} +
+find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type f -name "*.pyc" -delete
+
+# 2. Launcher wrapper in /usr/bin
+cat > "${STAGE_DIR}/usr/bin/${PKG_NAME}" << 'EOF'
+#!/usr/bin/env bash
+export PYTHONPATH="/usr/share/litept${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m litept "$@"
+EOF
+chmod 0755 "${STAGE_DIR}/usr/bin/${PKG_NAME}"
+
+# 3. Icons & Desktop Entry
+install -m 0644 "${ROOT_DIR}/assets/logo.svg" "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps/${PKG_NAME}.svg"
+install -m 0644 "${ROOT_DIR}/assets/litept.png" "${STAGE_DIR}/usr/share/icons/hicolor/256x256/apps/${PKG_NAME}.png"
+install -m 0644 "${SCRIPT_DIR}/litept.desktop" "${STAGE_DIR}/usr/share/applications/${PKG_NAME}.desktop"
+
+# 4. Post-install & post-remove hooks for desktop/icon caches
+cat > "${STAGE_DIR}/DEBIAN/postinst" << 'EOF'
+#!/usr/bin/env bash
+set -e
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+fi
+EOF
+chmod 0755 "${STAGE_DIR}/DEBIAN/postinst"
+
+cat > "${STAGE_DIR}/DEBIAN/postrm" << 'EOF'
+#!/usr/bin/env bash
+set -e
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -q -f -t /usr/share/icons/hicolor || true
+fi
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications || true
+fi
+EOF
+chmod 0755 "${STAGE_DIR}/DEBIAN/postrm"
+
+# 5. DEBIAN/control
+INSTALLED_KB="$(du -sk "${STAGE_DIR}/usr" | awk '{print $1}')"
+cat > "${STAGE_DIR}/DEBIAN/control" << EOF
+Package: ${PKG_NAME}
+Version: ${VERSION}
+Section: science
+Priority: optional
+Architecture: ${ARCH}
+Installed-Size: ${INSTALLED_KB}
+Depends: python3 (>= 3.10), python3-pyqt6
+Homepage: https://github.com/SWeav02/litept
+Maintainer: SWeav02 <https://github.com/SWeav02/litept/issues>
+Description: Lightweight Periodic Table Elemental & Solid-State Heatmap GUI
+ Visualize heatmaps of 65+ elemental and solid-state material properties across
+ all 118 elements or rescaled across selected subsets, with side-by-side bar
+ charts, sortable comparison tables, live OS light/dark theme sync, and CSV
+ export. Fully offline with an embedded 21 KB dataset.
+EOF
+
+dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUT_DEB}"
+rm -rf "${ROOT_DIR}/build/deb_stage"
+
+echo "Built: ${OUT_DEB} ($(du -h "${OUT_DEB}" | awk '{print $1}'))"

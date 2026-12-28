@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=LitePT
+GenericName=Periodic Table Heatmap
+Comment=Lightweight elemental and solid-state property heatmap visualizer
+Exec=/usr/bin/litept
+Icon=litept
+StartupWMClass=litept
+Terminal=false
+Type=Application
+Categories=Science;Chemistry;Physics;Education;
+Keywords=periodic;table;elements;chemistry;physics;heatmap;materials;

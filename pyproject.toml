@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "litept"
+dynamic = ["version"]
+description = "Lightweight Periodic Table Elemental & Solid-State Property Heatmap Visualizer"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "SWeav02" }]
+keywords = ["periodic-table", "chemistry", "physics", "materials-science", "heatmap", "pyqt6"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: X11 Applications :: Qt",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: Microsoft :: Windows",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = [
+    "PyQt6>=6.4",
+]
+
+[project.urls]
+Homepage = "https://github.com/SWeav02/litept"
+Repository = "https://github.com/SWeav02/litept"
+Issues = "https://github.com/SWeav02/litept/issues"
+Releases = "https://github.com/SWeav02/litept/releases"
+
+[project.gui-scripts]
+litept = "litept.cli:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "litept.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"litept.resources" = ["elements.json.gz"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

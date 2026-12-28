@@ -1,0 +1,81 @@
+"""Unit tests for LitePT dataset integrity, colormaps, scaling, and CSV export."""
+
+from __future__ import annotations
+
+import pytest
+
+from litept.data import (
+    COLORMAP_STOPS,
+    PRESET_GROUPS,
+    compute_scale_bounds,
+    contrast_text_color,
+    export_selection_csv,
+    format_number,
+    grid_coords_for_z,
+    interpolate_cmap,
+    load_element_database,
+    normalize_value,
+)
+
+
+def test_load_embedded_database() -> None:
+    elements, properties = load_element_database()
+    assert len(elements) == 118
+    assert len(properties) >= 60
+
+    by_z = {e["z"]: e for e in elements}
+    assert by_z[1]["symbol"] == "H"
+    assert by_z[26]["symbol"] == "Fe"
+    assert by_z[118]["symbol"] == "Og"
+
+    # Verify solid-state supplement values are present
+    assert by_z[26]["cohesive_energy"] == pytest.approx(4.28)
+    assert by_z[74]["cohesive_energy"] == pytest.approx(8.90)
+
+
+def test_grid_coords_unique_for_all_elements() -> None:
+    coords = [grid_coords_for_z(z) for z in range(1, 119)]
+    assert len(set(coords)) == 118
+    assert grid_coords_for_z(1) == (0, 0)
+    assert grid_coords_for_z(2) == (0, 17)
+    assert grid_coords_for_z(57) == (8, 3)
+    assert grid_coords_for_z(89) == (9, 3)
+
+
+def test_colormaps_and_contrast() -> None:
+    for cmap in COLORMAP_STOPS:
+        c0 = interpolate_cmap(cmap, 0.0)
+        c1 = interpolate_cmap(cmap, 1.0)
+        assert c0.startswith("#") and len(c0) == 7
+        assert c1.startswith("#") and len(c1) == 7
+    assert contrast_text_color("#FFFFFF") == "#0F172A"
+    assert contrast_text_color("#000000") == "#FFFFFF"
+
+
+def test_scale_bounds_and_normalization() -> None:
+    vmin, vmax = compute_scale_bounds([1.0, 10.0, 100.0], log_scale=True)
+    assert vmin == pytest.approx(1.0)
+    assert vmax == pytest.approx(100.0)
+    assert normalize_value(10.0, vmin, vmax, log_scale=True) == pytest.approx(0.5)
+
+    smin, smax = compute_scale_bounds([-2.0, 5.0], symmetric_zero=True)
+    assert smin == pytest.approx(-5.0)
+    assert smax == pytest.approx(5.0)
+
+
+def test_format_number() -> None:
+    assert format_number(None) == "—"
+    assert format_number(0.0) == "0"
+    assert format_number(4.28) == "4.28"
+    assert format_number(1500.0) == "1500"
+    assert "e" in format_number(1.5e6)
+
+
+def test_export_selection_csv() -> None:
+    elements, properties = load_element_database()
+    by_z = {e["z"]: e for e in elements}
+    csv_text = export_selection_csv(PRESET_GROUPS["3d TM"], by_z, properties)
+    lines = csv_text.strip().splitlines()
+    assert len(lines) == 11  # header + 10 3d transition metals
+    assert lines[0].startswith("z,symbol,name,category,")
+    assert any(",Fe,Iron," in line for line in lines)
