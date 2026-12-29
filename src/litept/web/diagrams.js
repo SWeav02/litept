@@ -117,28 +117,72 @@ window.LitePTDiagrams = (() => {
     return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   }
 
-  function svgFrame(w, h, ml, mr, mt, mb, xLabel, yLabel, inner, meta = null) {
+  function fmtAxisVal(v, isLog = false, expDigits = 1) {
+    const val = isLog ? Math.pow(10, v) : v;
+    if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(expDigits);
+    return Number(val.toPrecision(3)).toString();
+  }
+
+  function padRange(minV, maxV, frac = 0.08) {
+    let lo = minV, hi = maxV;
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * frac;
+    return [lo - pad, hi + pad];
+  }
+
+  function applyAxisOverride(autoMin, autoMax, ovMin, ovMax, isLog = false) {
+    let lo = autoMin, hi = autoMax;
+    const parse = (v) => {
+      if (v === "" || v == null) return null;
+      const n = Number(v);
+      if (Number.isNaN(n) || (isLog && n <= 0)) return null;
+      return isLog ? Math.log10(n) : n;
+    };
+    const pLo = parse(ovMin), pHi = parse(ovMax);
+    if (pLo != null) lo = pLo;
+    if (pHi != null) hi = pHi;
+    if (lo >= hi) hi = lo + (Math.abs(lo) * 0.1 || 1);
+    return [lo, hi];
+  }
+
+  let clipSeq = 0;
+
+  function svgFrame(w, h, ml, mr, mt, mb, xLabel, yLabel, inner, meta = null, clippedInner = "") {
     const metaAttr = meta ? ` data-plot-meta='${esc(JSON.stringify({ w, h, ml, mr, mt, mb, ...meta }))}'` : "";
+    const pw = w - ml - mr, ph = h - mt - mb;
+    let clipBlock = "";
+    if (clippedInner) {
+      const cid = `lpt-clip-${++clipSeq}`;
+      clipBlock = `<defs><clipPath id="${cid}"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath></defs><g clip-path="url(#${cid})">${clippedInner}</g>`;
+    }
     return `<svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet"${metaAttr}>
-      <rect x="${ml}" y="${mt}" width="${w - ml - mr}" height="${h - mt - mb}" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1"/>
+      <rect x="${ml}" y="${mt}" width="${pw}" height="${ph}" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1"/>
       ${inner}
+      ${clipBlock}
       <g class="diag-xhair" pointer-events="none"></g>
-      <text x="${ml + (w - ml - mr) / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${esc(xLabel)}</text>
-      <text x="14" y="${mt + (h - mt - mb) / 2}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600" transform="rotate(-90 14 ${mt + (h - mt - mb) / 2})">${esc(yLabel)}</text>
+      <text x="${ml + pw / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${esc(xLabel)}</text>
+      <text x="14" y="${mt + ph / 2}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600" transform="rotate(-90 14 ${mt + ph / 2})">${esc(yLabel)}</text>
     </svg>`;
   }
 
-  function ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, fmtX, fmtY, showGrid = true) {
+  function ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, fmtX, fmtY, showGrid = true, xTicks = 4, yTicks = 4) {
+    const nx = Math.max(2, Math.min(10, Math.round(Number(xTicks) || 4)));
+    const ny = Math.max(2, Math.min(10, Math.round(Number(yTicks) || 4)));
     let out = "";
-    for (let i = 0; i <= 4; i++) {
-      const f = i / 4;
+    for (let i = 0; i <= nx; i++) {
+      const f = i / nx;
       const x = ml + f * pw;
-      const y = mt + ph - f * ph;
       if (showGrid) {
         out += `<line x1="${x}" y1="${mt}" x2="${x}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
-        out += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
       }
       out += `<text x="${x}" y="${mt + ph + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="10">${esc(fmtX(xMin + f * (xMax - xMin)))}</text>`;
+    }
+    for (let i = 0; i <= ny; i++) {
+      const f = i / ny;
+      const y = mt + ph - f * ph;
+      if (showGrid) {
+        out += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      }
       out += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="10">${esc(fmtY(yMin + f * (yMax - yMin)))}</text>`;
     }
     return out;
@@ -269,6 +313,14 @@ window.LitePTDiagrams = (() => {
       pointRadius = 3.8,
       pointOpacity = 0.82,
       getColor = null,
+      xMin: ovXMin = "",
+      xMax: ovXMax = "",
+      yMin: ovYMin = "",
+      yMax: ovYMax = "",
+      xTicks = 4,
+      yTicks = 4,
+      unitX = propX.unit || "",
+      unitY = propY.unit || "",
     } = opts;
     const pool = (scope === "selected" && selectedSet.size > 0)
       ? allElems.filter((e) => selectedSet.has(e.z))
@@ -289,12 +341,10 @@ window.LitePTDiagrams = (() => {
     }
     const ml = 64, mr = 20, mt = 14, mb = 36;
     const pw = w - ml - mr, ph = h - mt - mb;
-    let xMin = Math.min(...pts.map((p) => p.x)), xMax = Math.max(...pts.map((p) => p.x));
-    let yMin = Math.min(...pts.map((p) => p.y)), yMax = Math.max(...pts.map((p) => p.y));
-    if (xMin === xMax) { xMin -= 1; xMax += 1; }
-    if (yMin === yMax) { yMin -= 1; yMax += 1; }
-    const padX = (xMax - xMin) * 0.06, padY = (yMax - yMin) * 0.09;
-    xMin -= padX; xMax += padX; yMin -= padY; yMax += padY;
+    const [autoXMin, autoXMax] = padRange(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 0.06);
+    const [autoYMin, autoYMax] = padRange(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), 0.09);
+    const [xMin, xMax] = applyAxisOverride(autoXMin, autoXMax, ovXMin, ovXMax, logX);
+    const [yMin, yMax] = applyAxisOverride(autoYMin, autoYMax, ovYMin, ovYMax, logY);
 
     const sx = (x) => ml + ((x - xMin) / (xMax - xMin)) * pw;
     const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
@@ -309,13 +359,8 @@ window.LitePTDiagrams = (() => {
     const slope = sxx > 0 ? sxy / sxx : 0;
     const intercept = my - slope * mx;
 
-    const fmtAxis = (v, isLog) => {
-      const val = isLog ? Math.pow(10, v) : v;
-      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
-      return Number(val.toPrecision(3)).toString();
-    };
-
-    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => fmtAxis(v, logX), (v) => fmtAxis(v, logY), showGrid);
+    const gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => fmtAxisVal(v, logX), (v) => fmtAxisVal(v, logY), showGrid, xTicks, yTicks);
+    let inner = "";
 
     if (showIdentity) {
       const lo = Math.max(xMin, yMin), hi = Math.min(xMax, yMax);
@@ -370,13 +415,19 @@ window.LitePTDiagrams = (() => {
       [byX[0], byX[1], byX[byX.length - 1], byX[byX.length - 2], byY[0], byY[1], byY[byY.length - 1], byY[byY.length - 2]].forEach((p) => { if (p) extremeZs.add(p.e.z); });
     }
 
+    const labelTag = (cx, cy, sym, offset, size, color, bold) => {
+      const flip = cx > ml + pw - 24;
+      const lx = flip ? cx - offset : cx + offset;
+      return `<text x="${lx.toFixed(1)}" y="${(cy + 3).toFixed(1)}"${flip ? ' text-anchor="end"' : ""} fill="${color}" font-size="${size}"${bold ? ' font-weight="700"' : ""} pointer-events="none">${sym}</text>`;
+    };
+
     for (const p of pts) {
       if (p.sel) continue;
       const cx = sx(p.x), cy = sy(p.y);
       const tip = `${p.e.z} ${p.e.symbol} (${p.e.name}) · ${propX.short}: ${p.rx} · ${propY.short}: ${p.ry}`;
       inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rBase}" fill="${p.col}" opacity="${op.toFixed(2)}" style="cursor:pointer"></circle>`;
       if (labelMode === "all" || (labelMode === "extremes" && extremeZs.has(p.e.z))) {
-        inner += `<text x="${(cx + rBase + 2).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--text-muted)" font-size="8.5" pointer-events="none">${p.e.symbol}</text>`;
+        inner += labelTag(cx, cy, p.e.symbol, rBase + 2, 8.5, "var(--text-muted)", false);
       }
     }
     for (const p of pts) {
@@ -385,20 +436,20 @@ window.LitePTDiagrams = (() => {
       const tip = `${p.e.z} ${p.e.symbol} (${p.e.name}) · ${propX.short}: ${p.rx} · ${propY.short}: ${p.ry}`;
       inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rBase + 1.4).toFixed(1)}" fill="${p.col}" stroke="#fff" stroke-width="1.3" opacity="${Math.min(1, op + 0.12).toFixed(2)}" style="cursor:pointer"></circle>`;
       if (labelMode !== "none") {
-        inner += `<text x="${(cx + rBase + 3.5).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--text)" font-size="9.5" font-weight="700" pointer-events="none">${p.e.symbol}</text>`;
+        inner += labelTag(cx, cy, p.e.symbol, rBase + 3.5, 9.5, "var(--text)", true);
       }
     }
 
     const legend = `<span class="diag-leg-item">n = ${n}</span><span class="diag-leg-item">r = ${r.toFixed(3)}</span><span class="diag-leg-item"><strong>R² = ${r2.toFixed(3)}</strong></span>${eq}`;
-    const xl = `${propX.short}${propX.unit ? ` (${propX.unit})` : ""}${logX ? " [Log]" : ""}`;
-    const yl = `${propY.short}${propY.unit ? ` (${propY.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const xl = `${propX.short}${unitX ? ` (${unitX})` : ""}${logX ? " [Log]" : ""}`;
+    const yl = `${propY.short}${unitY ? ` (${unitY})` : ""}${logY ? " [Log]" : ""}`;
     const meta = showCrosshair ? { xMin, xMax, yMin, yMax, xLog: logX, yLog: logY, xName: "x", yName: "y" } : null;
-    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, yl, inner, meta)}`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, yl, gridInner, meta, inner)}`;
   }
 
   // ---- 3b. Periodic Trend Plot (Property vs Atomic Number Z) ----
   function renderPeriodicTrend(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
-    const { logY = false, showLines = true, showPeriods = true, getColor = null } = opts;
+    const { logY = false, showLines = true, showPeriods = true, getColor = null, xMin: ovXMin = "", xMax: ovXMax = "", yMin: ovYMin = "", yMax: ovYMax = "", xTicks = 4, yTicks = 4, unit = prop.unit || "" } = opts;
     const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
     const pts = [];
     for (const e of pool) {
@@ -413,21 +464,15 @@ window.LitePTDiagrams = (() => {
 
     const ml = 64, mr = 18, mt = 14, mb = 36;
     const pw = w - ml - mr, ph = h - mt - mb;
-    const xMin = 0, xMax = 120;
-    let yMin = Math.min(...pts.map((p) => p.y)), yMax = Math.max(...pts.map((p) => p.y));
-    if (yMin === yMax) { yMin -= 1; yMax += 1; }
-    const padY = (yMax - yMin) * 0.08;
-    yMin -= padY; yMax += padY;
+    const [xMin, xMax] = applyAxisOverride(0, 120, ovXMin, ovXMax, false);
+    const [autoYMin, autoYMax] = padRange(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), 0.08);
+    const [yMin, yMax] = applyAxisOverride(autoYMin, autoYMax, ovYMin, ovYMax, logY);
 
     const sx = (z) => ml + ((z - xMin) / (xMax - xMin)) * pw;
     const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
-    const fmtY = (v) => {
-      const val = logY ? Math.pow(10, v) : v;
-      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
-      return Number(val.toPrecision(3)).toString();
-    };
 
-    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => `${Math.round(v)}`, fmtY, true);
+    const gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => `${Math.round(v)}`, (v) => fmtAxisVal(v, logY), true, xTicks, yTicks);
+    let inner = "";
 
     if (showPeriods) {
       const breaks = [2, 10, 18, 36, 54, 86];
@@ -467,14 +512,14 @@ window.LitePTDiagrams = (() => {
       }
     }
 
-    const yl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const yl = `${prop.short}${unit ? ` (${unit})` : ""}${logY ? " [Log]" : ""}`;
     const legend = `<span class="diag-leg-item"><strong>Periodic Trend vs Z</strong> (${pts.length} elements)</span>`;
-    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "Atomic Number (Z)", yl, inner, { xMin, xMax, yMin, yMax, yLog: logY, xName: "Z", yName: prop.short })}`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "Atomic Number (Z)", yl, gridInner, { xMin, xMax, yMin, yMax, yLog: logY, xName: "Z", yName: prop.short }, inner)}`;
   }
 
   // ---- 3c. Distribution Histogram ----
   function renderHistogram(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
-    const { logX = false, bins = 16 } = opts;
+    const { logX = false, bins = 16, xMin: ovXMin = "", xMax: ovXMax = "", yMin: ovYMin = "", yMax: ovYMax = "", xTicks = 4, yTicks = 4, unit = prop.unit || "" } = opts;
     const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
     const vals = [];
     for (const e of pool) {
@@ -487,33 +532,31 @@ window.LitePTDiagrams = (() => {
     if (vals.length < 2) return `<div class="empty-hint">Not enough numeric data to build a distribution histogram.</div>`;
 
     const xs = vals.map((d) => d.x).sort((a, b) => a - b);
-    let xMin = xs[0], xMax = xs[xs.length - 1];
-    if (xMin === xMax) { xMin -= 1; xMax += 1; }
+    let autoXMin = xs[0], autoXMax = xs[xs.length - 1];
+    if (autoXMin === autoXMax) { autoXMin -= 1; autoXMax += 1; }
+    const [xMin, xMax] = applyAxisOverride(autoXMin, autoXMax, ovXMin, ovXMax, logX);
     const nBins = Math.max(5, Math.min(32, Number(bins) || 16));
     const bw = (xMax - xMin) / nBins;
     const counts = Array(nBins).fill(0);
-    const selCounts = Array(nBins).fill(0);
     for (const d of vals) {
-      const idx = Math.min(nBins - 1, Math.floor((d.x - xMin) / bw));
+      if (d.x < xMin || d.x > xMax) continue;
+      const idx = Math.min(nBins - 1, Math.max(0, Math.floor((d.x - xMin) / bw)));
       counts[idx]++;
-      if (d.sel) selCounts[idx]++;
     }
     const maxC = Math.max(1, ...counts);
+    const [yMin, yMax] = applyAxisOverride(0, maxC * 1.12, ovYMin, ovYMax, false);
     const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
     const median = xs[Math.floor(xs.length / 2)];
 
     const ml = 46, mr = 18, mt = 14, mb = 36;
     const pw = w - ml - mr, ph = h - mt - mb;
     const sx = (x) => ml + ((x - xMin) / (xMax - xMin)) * pw;
-    const sy = (c) => mt + ph - (c / (maxC * 1.12)) * ph;
+    const sy = (c) => mt + ph - ((c - yMin) / (yMax - yMin)) * ph;
 
-    const fmtX = (v) => {
-      const val = logX ? Math.pow(10, v) : v;
-      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
-      return Number(val.toPrecision(3)).toString();
-    };
+    const fmtX = (v) => fmtAxisVal(v, logX);
 
-    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, 0, maxC * 1.12, fmtX, (v) => `${Math.round(v)}`, true);
+    const gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, fmtX, (v) => `${Math.round(v)}`, true, xTicks, yTicks);
+    let inner = "";
 
     const barPx = pw / nBins;
     for (let i = 0; i < nBins; i++) {
@@ -522,25 +565,25 @@ window.LitePTDiagrams = (() => {
       const by = sy(counts[i]);
       const bh = mt + ph - by;
       const lo = fmtX(xMin + i * bw), hi = fmtX(xMin + (i + 1) * bw);
-      inner += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(2, barPx - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="var(--accent)" opacity="0.82"><title>${lo} – ${hi}: ${counts[i]} elements</title></rect>`;
+      inner += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(2, barPx - 2).toFixed(1)}" height="${Math.max(0, bh).toFixed(1)}" rx="2" fill="var(--accent)" opacity="0.82"><title>${lo} – ${hi}: ${counts[i]} elements</title></rect>`;
     }
 
     // Mean & Median reference lines
     inner += `<line x1="${sx(mean).toFixed(1)}" y1="${mt}" x2="${sx(mean).toFixed(1)}" y2="${mt + ph}" stroke="#F59E0B" stroke-width="1.6" stroke-dasharray="4,3"/>`;
     inner += `<line x1="${sx(median).toFixed(1)}" y1="${mt}" x2="${sx(median).toFixed(1)}" y2="${mt + ph}" stroke="#10B981" stroke-width="1.6" stroke-dasharray="2,3"/>`;
 
-    const xl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logX ? " [Log]" : ""}`;
+    const xl = `${prop.short}${unit ? ` (${unit})` : ""}${logX ? " [Log]" : ""}`;
     const legend = `
       <span class="diag-leg-item">n = ${vals.length}</span>
       <span class="diag-leg-item"><span class="diag-dot" style="background:#F59E0B"></span>Mean: ${fmtX(mean)}</span>
       <span class="diag-leg-item"><span class="diag-dot" style="background:#10B981"></span>Median: ${fmtX(median)}</span>
     `;
-    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, "Element Count", inner, { xMin, xMax, yMin: 0, yMax: maxC * 1.12, xLog: logX, xName: prop.short, yName: "Count" })}`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, "Element Count", gridInner, { xMin, xMax, yMin, yMax, xLog: logX, xName: prop.short, yName: "Count" }, inner)}`;
   }
 
   // ---- 3d. Group / Series Box-and-Whisker Plot ----
   function renderGroupBoxPlot(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
-    const { groupBy = "series", logY = false, showPoints = true } = opts;
+    const { groupBy = "series", logY = false, showPoints = true, yMin: ovYMin = "", yMax: ovYMax = "", yTicks = 4, unit = prop.unit || "" } = opts;
     const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
     const SHORT_SERIES = {
       "Alkali metals": "Alkali",
@@ -583,29 +626,24 @@ window.LitePTDiagrams = (() => {
     }
 
     const allY = groups.flatMap(([, arr]) => arr.map((d) => d.y));
-    let yMin = Math.min(...allY), yMax = Math.max(...allY);
-    if (yMin === yMax) { yMin -= 1; yMax += 1; }
-    const padY = (yMax - yMin) * 0.08;
-    yMin -= padY; yMax += padY;
+    const [autoYMin, autoYMax] = padRange(Math.min(...allY), Math.max(...allY), 0.08);
+    const [yMin, yMax] = applyAxisOverride(autoYMin, autoYMax, ovYMin, ovYMax, logY);
 
-    const ml = 64, mr = 16, mt = 14, mb = 44;
+    const ml = 64, mr = 16, mt = 14, mb = 48;
     const pw = w - ml - mr, ph = h - mt - mb;
     const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
-    const fmtY = (v) => {
-      const val = logY ? Math.pow(10, v) : v;
-      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
-      return Number(val.toPrecision(3)).toString();
-    };
 
     // Horizontal grid + Y ticks
-    let inner = "";
-    for (let i = 0; i <= 4; i++) {
-      const f = i / 4;
+    const ny = Math.max(2, Math.min(10, Math.round(Number(yTicks) || 4)));
+    let gridInner = "";
+    for (let i = 0; i <= ny; i++) {
+      const f = i / ny;
       const y = mt + ph - f * ph;
-      inner += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
-      inner += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="10">${esc(fmtY(yMin + f * (yMax - yMin)))}</text>`;
+      gridInner += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      gridInner += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="10">${esc(fmtAxisVal(yMin + f * (yMax - yMin), logY))}</text>`;
     }
 
+    let inner = "";
     const step = pw / groups.length;
     const boxW = Math.min(34, step * 0.52);
     const quant = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
@@ -635,14 +673,14 @@ window.LitePTDiagrams = (() => {
         });
       }
 
-      // X label
+      // X label (outside clip region)
       const rot = groups.length > 6 ? ` transform="rotate(-22 ${cx.toFixed(1)} ${mt + ph + 14})"` : "";
-      inner += `<text x="${cx.toFixed(1)}" y="${mt + ph + 15}" text-anchor="${groups.length > 6 ? "end" : "middle"}" fill="var(--text-muted)" font-size="9"${rot}>${esc(gName)}</text>`;
+      gridInner += `<text x="${cx.toFixed(1)}" y="${mt + ph + 15}" text-anchor="${groups.length > 6 ? "end" : "middle"}" fill="var(--text-muted)" font-size="9"${rot}>${esc(gName)}</text>`;
     });
 
-    const yl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const yl = `${prop.short}${unit ? ` (${unit})` : ""}${logY ? " [Log]" : ""}`;
     const legend = `<span class="diag-leg-item"><strong>Box Plot by ${groupBy === "block" ? "Block" : (groupBy === "period" ? "Period" : "Element Series")}</strong> (IQR + Median + Elements)</span>`;
-    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "", yl, inner, null)}`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "", yl, gridInner, null, inner)}`;
   }
 
   // ---- 4. Debye Molar Heat Capacity Cv(T) ----
@@ -938,62 +976,75 @@ window.LitePTDiagrams = (() => {
       container.appendChild(tipEl);
     }
 
-    // Scatter point click & hover
-    svg.querySelectorAll(".sc-pt").forEach((pt) => {
-      pt.addEventListener("mouseenter", () => {
-        tipEl.textContent = pt.dataset.tip || "";
-        tipEl.classList.remove("hidden");
-      });
-      pt.addEventListener("mouseleave", () => tipEl.classList.add("hidden"));
-      pt.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        if (onSelectZ && pt.dataset.z) onSelectZ(Number(pt.dataset.z));
-      });
+    // Event delegation for scatter/trend/box points (avoids 300+ per-point listeners)
+    svg.addEventListener("mouseover", (ev) => {
+      const pt = ev.target.closest?.(".sc-pt");
+      if (!pt) return;
+      tipEl.textContent = pt.dataset.tip || "";
+      tipEl.classList.remove("hidden");
+    });
+    svg.addEventListener("mouseout", (ev) => {
+      if (ev.target.closest?.(".sc-pt")) tipEl.classList.add("hidden");
+    });
+    svg.addEventListener("click", (ev) => {
+      const pt = ev.target.closest?.(".sc-pt");
+      if (!pt || !onSelectZ || !pt.dataset.z) return;
+      ev.stopPropagation();
+      onSelectZ(Number(pt.dataset.z));
     });
 
-    // Live SVG crosshair + coordinate readout
+    // Live SVG crosshair + coordinate readout (reuse 4 persistent SVG nodes instead of innerHTML churn)
     const rawMeta = svg.getAttribute("data-plot-meta");
     if (!rawMeta) return;
     let m;
     try { m = JSON.parse(rawMeta); } catch (_) { return; }
     const xhair = svg.querySelector(".diag-xhair");
     const pw = m.w - m.ml - m.mr, ph = m.h - m.mt - m.mb;
-
-    const fmtVal = (v, isLog) => {
-      const val = isLog ? Math.pow(10, v) : v;
-      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(2);
-      return Number(val.toPrecision(3)).toString();
+    const NS = "http://www.w3.org/2000/svg";
+    const mk = (tag, attrs) => {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
     };
+    const vLine = mk("line", { y1: m.mt, y2: m.mt + ph, stroke: "var(--accent)", "stroke-width": "0.9", "stroke-dasharray": "3,3", opacity: "0.65" });
+    const hLine = mk("line", { x1: m.ml, x2: m.ml + pw, stroke: "var(--accent)", "stroke-width": "0.9", "stroke-dasharray": "3,3", opacity: "0.65" });
+    const rBox = mk("rect", { y: m.mt + 4, height: "18", rx: "4", fill: "var(--surface)", stroke: "var(--border-strong)", opacity: "0.94" });
+    const rTxt = mk("text", { y: m.mt + 16, "text-anchor": "middle", fill: "var(--text)", "font-size": "9.5", "font-weight": "600" });
+    xhair.append(vLine, hLine, rBox, rTxt);
+    xhair.style.display = "none";
 
+    const svgPt = svg.createSVGPoint();
     svg.addEventListener("mousemove", (ev) => {
       const ctm = svg.getScreenCTM();
       if (!ctm) return;
-      const pt = svg.createSVGPoint();
-      pt.x = ev.clientX;
-      pt.y = ev.clientY;
-      const svgPt = pt.matrixTransform(ctm.inverse());
-      const vx = svgPt.x;
-      const vy = svgPt.y;
+      svgPt.x = ev.clientX;
+      svgPt.y = ev.clientY;
+      const loc = svgPt.matrixTransform(ctm.inverse());
+      const vx = loc.x, vy = loc.y;
       if (vx < m.ml || vx > m.ml + pw || vy < m.mt || vy > m.mt + ph) {
-        xhair.innerHTML = "";
+        xhair.style.display = "none";
         return;
       }
       const xv = m.xMin + ((vx - m.ml) / pw) * (m.xMax - m.xMin);
       const yv = m.yMin + ((m.mt + ph - vy) / ph) * (m.yMax - m.yMin);
-      const xTxt = `${m.xName ? m.xName + "=" : ""}${fmtVal(xv, m.xLog)}${m.xUnit ? " " + m.xUnit : ""}`;
-      const yTxt = `${m.yName ? m.yName + "=" : ""}${fmtVal(yv, m.yLog)}${m.yUnit ? " " + m.yUnit : ""}`;
+      const xTxt = `${m.xName ? m.xName + "=" : ""}${fmtAxisVal(xv, m.xLog, 2)}${m.xUnit ? " " + m.xUnit : ""}`;
+      const yTxt = `${m.yName ? m.yName + "=" : ""}${fmtAxisVal(yv, m.yLog, 2)}${m.yUnit ? " " + m.yUnit : ""}`;
       const readout = `${xTxt}, ${yTxt}`;
-      xhair.innerHTML = `
-        <line x1="${vx.toFixed(1)}" y1="${m.mt}" x2="${vx.toFixed(1)}" y2="${m.mt + ph}" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.65"/>
-        <line x1="${m.ml}" y1="${vy.toFixed(1)}" x2="${m.ml + pw}" y2="${vy.toFixed(1)}" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.65"/>
-        <rect x="${m.ml + pw - 168}" y="${m.mt + 4}" width="164" height="18" rx="4" fill="var(--surface)" stroke="var(--border-strong)" opacity="0.92"/>
-        <text x="${m.ml + pw - 86}" y="${m.mt + 16}" text-anchor="middle" fill="var(--text)" font-size="9.5" font-weight="600">${esc(readout)}</text>
-      `;
+      const boxW = Math.min(pw - 8, Math.max(120, Math.round(readout.length * 6.0 + 16)));
+      const boxX = m.ml + pw - boxW - 4;
+      const vxS = vx.toFixed(1), vyS = vy.toFixed(1);
+      vLine.setAttribute("x1", vxS); vLine.setAttribute("x2", vxS);
+      hLine.setAttribute("y1", vyS); hLine.setAttribute("y2", vyS);
+      rBox.setAttribute("x", boxX.toFixed(1)); rBox.setAttribute("width", String(boxW));
+      rTxt.setAttribute("x", (boxX + boxW / 2).toFixed(1));
+      rTxt.textContent = readout;
+      xhair.style.display = "";
     });
-    svg.addEventListener("mouseleave", () => { xhair.innerHTML = ""; tipEl.classList.add("hidden"); });
+    svg.addEventListener("mouseleave", () => { xhair.style.display = "none"; tipEl.classList.add("hidden"); });
   }
 
   return {
+    esc,
     POURBAIX_ELEMENTS: Object.keys(POURBAIX_DB),
     renderPTPhase,
     renderPourbaix,

@@ -4,7 +4,6 @@
   const BOOT = window.__LITEPT_BOOTSTRAP__;
   const ELEMENTS = BOOT.elements;
   const PROPERTIES = BOOT.properties;
-  const PRESETS = BOOT.presets;
   const REFERENCES = BOOT.references;
   const PROP_SOURCES = BOOT.propertySources || {};
   const REF_BY_ID = Object.fromEntries(REFERENCES.map((r) => [r.id, r]));
@@ -12,15 +11,9 @@
   const BY_Z = Object.fromEntries(ELEMENTS.map((e) => [e.z, e]));
   const PROP_BY_KEY = Object.fromEntries(PROPERTIES.map((p) => [p.key, p]));
 
-  const COLORMAPS = {
-    viridis: [[0, [68, 1, 84]], [0.25, [59, 82, 139]], [0.5, [33, 145, 140]], [0.75, [94, 201, 98]], [1, [253, 231, 37]]],
-    plasma: [[0, [13, 8, 135]], [0.25, [126, 3, 168]], [0.5, [204, 71, 120]], [0.75, [248, 149, 64]], [1, [240, 249, 33]]],
-    cividis: [[0, [0, 32, 77]], [0.25, [65, 77, 107]], [0.5, [124, 123, 120]], [0.75, [188, 175, 111]], [1, [253, 234, 69]]],
-    inferno: [[0, [0, 0, 4]], [0.25, [87, 16, 110]], [0.5, [188, 55, 84]], [0.75, [249, 142, 9]], [1, [252, 255, 164]]],
-    YlGnBu: [[0, [255, 255, 217]], [0.25, [199, 233, 180]], [0.5, [65, 182, 196]], [0.75, [34, 94, 168]], [1, [8, 29, 88]]],
-    bwr: [[0, [0, 0, 255]], [0.25, [128, 128, 255]], [0.5, [255, 255, 255]], [0.75, [255, 128, 128]], [1, [255, 0, 0]]],
-    coolwarm: [[0, [59, 76, 192]], [0.25, [141, 176, 254]], [0.5, [221, 221, 221]], [0.75, [244, 154, 123]], [1, [180, 4, 38]]],
-  };
+  const COLORMAPS = Object.fromEntries(
+    Object.entries(BOOT.colormaps || {}).map(([k, stops]) => [k, stops.map(([t, rgb]) => [t, [...rgb]])])
+  );
 
   const CRYSTAL_SYSTEM_COLORS = {
     Cubic: "#2563EB",
@@ -37,8 +30,6 @@
     "#0891B2", "#DB2777", "#4F46E5", "#65A30D", "#EA580C",
     "#0D9488", "#7C3AED", "#CA8A04", "#0284C7", "#475569",
   ];
-
-  const DEFAULT_TABLE_COLS = [];
 
   const PROP_DESCRIPTIONS = {
     ionic_radius: "Effective radius of an ion in a crystal lattice (Shannon 1976), varying with oxidation state, coordination number, and spin state.",
@@ -131,6 +122,11 @@
     } catch (_) {}
   }
 
+  const defaultPlotAxes = () => ({ xMin: "", xMax: "", yMin: "", yMax: "", xTicks: 4, yTicks: 4 });
+  const interpScale = (vmin, vmax, f, isLog) =>
+    isLog && vmin > 0 && vmax > 0
+      ? Math.pow(10, Math.log10(vmin) + f * (Math.log10(vmax) - Math.log10(vmin)))
+      : vmin + f * (vmax - vmin);
   const DEFAULT_CMAP_KEYS = Object.keys(COLORMAPS);
   const DEFAULT_THEME_KEYS = ["Light", "Dark"];
 
@@ -142,7 +138,6 @@
     : [...DEFAULT_THEME_KEYS, ...Object.keys(INIT.customThemes || {}).filter((k) => !DEFAULT_THEME_KEYS.includes(k))];
 
   const state = {
-    category: "All",
     property: PROP_BY_KEY[INIT.property] ? INIT.property : "ionic_radius",
     propParams: (INIT.propParams && typeof INIT.propParams === "object") ? { ...INIT.propParams } : {},
     colormap: INIT.colormap || "viridis",
@@ -155,14 +150,16 @@
     logScale: Boolean(INIT.logScale),
     colorMin: "",
     colorMax: "",
-    scopeMode: INIT.scopeMode === "subset" ? "subset" : "bulk",
+    scopeMode: INIT.scopeMode === "bulk" ? "bulk" : "subset",
     selectedZs: Array.isArray(INIT.selectedZs) ? INIT.selectedZs.filter((z) => BY_Z[z]) : [],
     inspectedZ: BY_Z[INIT.inspectedZ] ? INIT.inspectedZ : 26,
     sortMode: INIT.sortMode === "z" ? "z" : "value",
     themeMode: INIT.themeMode || "auto",
+    tempUnit: INIT.tempUnit === "C" ? "C" : "K",
     activeTab: VALID_TABS.includes(INIT.activeTab) ? INIT.activeTab : "inspector",
-    splitOpen: Boolean(INIT.splitOpen),
+    splitOpen: INIT.splitOpen !== undefined ? Boolean(INIT.splitOpen) : true,
     splitTab: VALID_TABS.includes(INIT.splitTab) ? INIT.splitTab : "plots",
+    splitRatio: Number(INIT.splitRatio) >= 0.2 && Number(INIT.splitRatio) <= 0.8 ? Number(INIT.splitRatio) : 0.5,
     dockPosition: INIT.dockPosition === "right" ? "right" : "bottom",
     panelSize: Number(INIT.panelSize) > 150 ? Number(INIT.panelSize) : 270,
     tableCols: Array.isArray(INIT.tableCols) ? INIT.tableCols.filter((k) => PROP_BY_KEY[k]) : [],
@@ -199,6 +196,7 @@
     boxGroupBy: ["series", "block", "period"].includes(INIT.boxGroupBy) ? INIT.boxGroupBy : "series",
     boxLogY: Boolean(INIT.boxLogY),
     boxShowPoints: INIT.boxShowPoints !== false,
+    plotAxes: defaultPlotAxes(),
     enabledColormaps: initEnabledCmaps,
     enabledThemes: initEnabledThemes,
     customColormaps: (INIT.customColormaps && typeof INIT.customColormaps === "object") ? { ...INIT.customColormaps } : {},
@@ -212,148 +210,125 @@
   };
 
   // ---- Persistence & Native Bridge ----
+  const PERSIST_KEYS = [
+    "property", "propParams", "colormap", "reverseCmap", "useColor", "useSize", "sizeShape",
+    "baseColorMode", "baseColorCustom", "logScale", "scopeMode", "selectedZs", "inspectedZ",
+    "sortMode", "themeMode", "tempUnit", "activeTab", "splitOpen", "splitTab", "splitRatio", "dockPosition", "panelSize",
+    "tableCols", "plotMode", "scatterY", "scatterLogX", "scatterLogY", "scatterColor",
+    "scatterLabels", "scatterFitMode", "scatterScope", "scatterGrid", "scatterIdentity",
+    "scatterCrosshair", "scatterRadius", "scatterOpacity", "trendLogY", "trendLines",
+    "trendPeriods", "histBins", "histLogX", "boxGroupBy", "boxLogY", "boxShowPoints",
+    "enabledColormaps", "enabledThemes", "customColormaps", "customThemes",
+    "alloyView", "alloyHostZ", "alloySoluteZ",
+  ];
+
+  function postNative(action, webkitMsg, pyFn, webFallback) {
+    if (window.webkit?.messageHandlers?.litept) {
+      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action, ...webkitMsg }));
+      return true;
+    }
+    if (window.pywebview?.api?.[action]) {
+      pyFn?.(window.pywebview.api[action]);
+      return true;
+    }
+    webFallback?.();
+    return false;
+  }
+
   let saveTimer = null;
   function persistSettings() {
-    const payload = {
-      property: state.property,
-      propParams: state.propParams,
-      colormap: state.colormap,
-      reverseCmap: state.reverseCmap,
-      useColor: state.useColor,
-      useSize: state.useSize,
-      sizeShape: state.sizeShape,
-      baseColorMode: state.baseColorMode,
-      baseColorCustom: state.baseColorCustom,
-      logScale: state.logScale,
-      scopeMode: state.scopeMode,
-      selectedZs: state.selectedZs,
-      inspectedZ: state.inspectedZ,
-      sortMode: state.sortMode,
-      themeMode: state.themeMode,
-      activeTab: state.activeTab,
-      splitOpen: state.splitOpen,
-      splitTab: state.splitTab,
-      dockPosition: state.dockPosition,
-      panelSize: state.panelSize,
-      tableCols: state.tableCols,
-      plotMode: state.plotMode,
-      scatterY: state.scatterY,
-      scatterLogX: state.scatterLogX,
-      scatterLogY: state.scatterLogY,
-      scatterColor: state.scatterColor,
-      scatterLabels: state.scatterLabels,
-      scatterFitMode: state.scatterFitMode,
-      scatterScope: state.scatterScope,
-      scatterGrid: state.scatterGrid,
-      scatterIdentity: state.scatterIdentity,
-      scatterCrosshair: state.scatterCrosshair,
-      scatterRadius: state.scatterRadius,
-      scatterOpacity: state.scatterOpacity,
-      trendLogY: state.trendLogY,
-      trendLines: state.trendLines,
-      trendPeriods: state.trendPeriods,
-      histBins: state.histBins,
-      histLogX: state.histLogX,
-      boxGroupBy: state.boxGroupBy,
-      boxLogY: state.boxLogY,
-      boxShowPoints: state.boxShowPoints,
-      enabledColormaps: state.enabledColormaps,
-      enabledThemes: state.enabledThemes,
-      customColormaps: state.customColormaps,
-      customThemes: state.customThemes,
-      alloyView: state.alloyView,
-      alloyHostZ: state.alloyHostZ,
-      alloySoluteZ: state.alloySoluteZ,
-    };
-    try { localStorage.setItem("litept_settings", JSON.stringify(payload)); } catch (_) {}
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      if (window.webkit?.messageHandlers?.litept) {
-        window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "save_settings", data: payload }));
-      } else if (window.pywebview?.api?.save_settings) {
-        window.pywebview.api.save_settings(payload);
+      const payload = Object.fromEntries(PERSIST_KEYS.map((k) => [k, state[k]]));
+      if (!IS_NATIVE_SHELL) {
+        try { localStorage.setItem("litept_settings", JSON.stringify(payload)); } catch (_) {}
       }
+      postNative("save_settings", { data: payload }, (fn) => fn(payload));
     }, 180);
   }
 
   function nativeCopy(text, okMsg) {
-    if (window.webkit?.messageHandlers?.litept) {
-      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "copy_text", text }));
-    } else if (window.pywebview?.api?.copy_text) {
-      window.pywebview.api.copy_text(text);
-    } else if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => {});
-    }
+    postNative(
+      "copy_text",
+      { text },
+      (fn) => fn(text),
+      () => navigator.clipboard?.writeText(text).catch(() => {}),
+    );
     setStatus(okMsg);
   }
 
   function nativeExportFile(filename, content, encoding = "utf-8") {
-    if (window.webkit?.messageHandlers?.litept) {
-      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "export_file", filename, content, encoding }));
-      setStatus(`Exporting ${filename}…`);
-    } else if (window.pywebview?.api?.export_file) {
-      window.pywebview.api.export_file(filename, content, encoding).then((ok) => { if (ok) setStatus(`Exported ${filename}`); });
-    } else {
-      const mime = filename.endsWith(".svg") ? "image/svg+xml" : (filename.endsWith(".png") ? "image/png" : (filename.endsWith(".json") ? "application/json" : "text/csv"));
-      let blob;
-      if (encoding === "base64") {
-        const bin = atob(content);
-        const arr = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-        blob = new Blob([arr], { type: mime });
-      } else {
-        blob = new Blob([content], { type: `${mime};charset=utf-8` });
-      }
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      a.click();
-      setStatus(`Exported ${filename}`);
-    }
+    const handled = postNative(
+      "export_file",
+      { filename, content, encoding },
+      (fn) => fn(filename, content, encoding).then((ok) => { if (ok) setStatus(`Exported ${filename}`); }),
+      () => {
+        const mime = filename.endsWith(".svg") ? "image/svg+xml" : (filename.endsWith(".png") ? "image/png" : (filename.endsWith(".json") ? "application/json" : "text/csv"));
+        let blob;
+        if (encoding === "base64") {
+          const bin = atob(content);
+          const arr = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          blob = new Blob([arr], { type: mime });
+        } else {
+          blob = new Blob([content], { type: `${mime};charset=utf-8` });
+        }
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = filename;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setStatus(`Exported ${filename}`);
+      },
+    );
+    if (handled && window.webkit?.messageHandlers?.litept) setStatus(`Exporting ${filename}…`);
   }
 
-  function nativeExportCsv(filename, content) {
-    nativeExportFile(filename, content, "utf-8");
-  }
-
-  function resolveExportBg(bgOpt) {
-    const mode = bgOpt?.bgMode || "theme";
-    if (mode === "transparent") return null;
-    if (mode === "white") return "#FFFFFF";
-    if (mode === "dark") return "#0B1220";
-    if (mode === "custom") return bgOpt.customColor || "#FFFFFF";
+  function resolveExportPalette(bgOpt) {
     const cs = getComputedStyle(document.documentElement);
-    return cs.getPropertyValue("--surface").trim() || "#FFFFFF";
+    const v = (name, fb) => cs.getPropertyValue(name).trim() || fb;
+    const mode = bgOpt?.bgMode || "theme";
+    const accent = v("--accent", "#3B82F6");
+    if (mode === "white") {
+      return { bg: "#FFFFFF", surface: "#FFFFFF", text: "#0F172A", muted: "#475569", border: "#CBD5E1", accent, emptyBg: "#E2E8F0", emptyFg: "#64748B", dimBg: "#F1F5F9", dimFg: "#94A3B8", ballBg: "#F8FAFC" };
+    }
+    if (mode === "dark") {
+      return { bg: "#0B1220", surface: "#131D31", text: "#F1F5F9", muted: "#94A3B8", border: "#3B4E6E", accent, emptyBg: "#1E293B", emptyFg: "#64748B", dimBg: "#11192B", dimFg: "#475569", ballBg: "#0F172A" };
+    }
+    if (mode === "custom") {
+      const c = bgOpt.customColor || "#FFFFFF";
+      const isLight = contrastText(c) === "#0F172A";
+      return { bg: c, surface: c, text: isLight ? "#0F172A" : "#F1F5F9", muted: isLight ? "#475569" : "#CBD5E1", border: isLight ? "#CBD5E1" : "#475569", accent, emptyBg: isLight ? "#E2E8F0" : "#1E293B", emptyFg: isLight ? "#64748B" : "#94A3B8", dimBg: isLight ? "#F1F5F9" : "#11192B", dimFg: isLight ? "#94A3B8" : "#475569", ballBg: c };
+    }
+    return {
+      bg: mode === "transparent" ? null : v("--bg", "#0B1220"),
+      surface: mode === "transparent" ? null : v("--surface", "#131D31"),
+      text: v("--text", "#F1F5F9"),
+      muted: v("--text-muted", "#94A3B8"),
+      border: v("--border-strong", "#3B4E6E"),
+      accent,
+      emptyBg: v("--tile-empty", "#1E293B"),
+      emptyFg: v("--tile-empty-fg", "#64748B"),
+      dimBg: v("--tile-dim", "#11192B"),
+      dimFg: v("--tile-dim-fg", "#475569"),
+      ballBg: v("--ball-bg", "#0F172A"),
+    };
   }
 
   function serializeSvgForExport(container, bgOpt = { bgMode: "theme" }) {
     const svg = container.querySelector("svg.diag-svg");
     if (!svg) return null;
     const cs = getComputedStyle(document.documentElement);
+    const pal = resolveExportPalette(bgOpt);
     const clone = svg.cloneNode(true);
     clone.querySelector(".diag-xhair")?.remove();
     clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     let raw = new XMLSerializer().serializeToString(clone);
-    // Inline CSS variables so exported SVG/PNG renders identically in any external app
-    const bg = resolveExportBg(bgOpt);
-    const overrideLight = bgOpt?.bgMode === "white" || (bgOpt?.bgMode === "custom" && contrastText(bg || "#FFFFFF") === "#0F172A");
-    const overrideDark = bgOpt?.bgMode === "dark" || (bgOpt?.bgMode === "custom" && contrastText(bg || "#0B1220") === "#FFFFFF");
-    raw = raw.replace(/var\((--[a-zA-Z0-9-]+)\)/g, (_, v) => {
-      if (overrideLight) {
-        if (v === "--text") return "#0F172A";
-        if (v === "--text-muted") return "#475569";
-        if (v === "--border" || v === "--border-strong") return "#CBD5E1";
-        if (v === "--surface" || v === "--bg") return bg || "#FFFFFF";
-      } else if (overrideDark) {
-        if (v === "--text") return "#F1F5F9";
-        if (v === "--text-muted") return "#94A3B8";
-        if (v === "--border" || v === "--border-strong") return "#334155";
-        if (v === "--surface" || v === "--bg") return bg || "#0B1220";
-      }
-      return cs.getPropertyValue(v).trim() || "#94A3B8";
-    });
-    if (bg) {
-      raw = raw.replace(/(<svg[^>]*>)/, `$1<rect width="100%" height="100%" fill="${bg}"/>`);
+    const varMap = { "--text": pal.text, "--text-muted": pal.muted, "--border": pal.border, "--border-strong": pal.border, "--surface": pal.surface || "#FFFFFF", "--bg": pal.bg || "#FFFFFF", "--accent": pal.accent };
+    raw = raw.replace(/var\((--[a-zA-Z0-9-]+)\)/g, (_, name) => varMap[name] || cs.getPropertyValue(name).trim() || "#94A3B8");
+    if (pal.surface) {
+      raw = raw.replace(/(<svg[^>]*>)/, `$1<rect width="100%" height="100%" fill="${pal.surface}"/>`);
     }
     return raw;
   }
@@ -467,40 +442,166 @@
     return btn;
   }
 
+  function closeAllPopovers() {
+    $("visual-popover")?.classList.add("hidden");
+    document.querySelectorAll(".plot-pop").forEach((p) => p.classList.add("hidden"));
+  }
+
+  function positionFloatingPopover(anchorEl, popEl, widthPx = 265, alignRight = false) {
+    popEl.style.position = "fixed";
+    popEl.style.width = `${widthPx}px`;
+    popEl.style.zIndex = "80";
+    popEl.style.right = "auto";
+    popEl.classList.remove("hidden");
+    const r = anchorEl.getBoundingClientRect();
+    const popH = popEl.offsetHeight || 220;
+    const rawLeft = alignRight ? (r.right - widthPx) : r.left;
+    const left = Math.max(8, Math.min(window.innerWidth - widthPx - 8, Math.round(rawLeft)));
+    const fitsBelow = r.bottom + 6 + popH <= window.innerHeight - 8;
+    const top = fitsBelow ? Math.round(r.bottom + 5) : Math.max(8, Math.round(r.top - popH - 5));
+    popEl.style.left = `${left}px`;
+    popEl.style.top = `${top}px`;
+  }
+
+  function createSettingsPopover({ title = "Settings", width = 250, bodyHtml, onInit }) {
+    const anchor = document.createElement("div");
+    anchor.className = "popover-anchor";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn small icon-only-btn";
+    btn.title = title;
+    btn.textContent = "⚙";
+    const pop = document.createElement("div");
+    pop.className = "plot-pop hidden";
+    pop.innerHTML = bodyHtml;
+    pop.addEventListener("click", (ev) => ev.stopPropagation());
+    btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const wasHidden = pop.classList.contains("hidden");
+      closeAllPopovers();
+      if (wasHidden) positionFloatingPopover(btn, pop, width, true);
+    });
+    anchor.appendChild(btn);
+    anchor.appendChild(pop);
+    if (onInit) onInit(pop);
+    return anchor;
+  }
+
+  function mountDiagramCanvas(tb, body, { renderSvg, title, expandTitle, baseName, baseW = 700, baseH = 340, exportTip = "Export plot" }) {
+    const wrap = document.createElement("div");
+    wrap.className = "diag-canvas";
+    wrap.innerHTML = renderSvg(580, 235);
+    window.LitePTDiagrams.attachInteractivity(wrap, toggleSelectElement);
+    body.appendChild(wrap);
+
+    tb.appendChild(createExportButton(() => openImageExportModal({
+      title,
+      baseName,
+      buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
+      baseW,
+      baseH,
+    }), exportTip));
+
+    const expBtn = document.createElement("button");
+    expBtn.type = "button";
+    expBtn.className = "btn small icon-only-btn";
+    expBtn.title = "Expand plot";
+    expBtn.textContent = "⤢";
+    expBtn.addEventListener("click", () => openDiagModal(expandTitle || title, renderSvg(900, 520)));
+    tb.appendChild(expBtn);
+    return wrap;
+  }
+
+  function wireSmartNumberInput(el, stateKey, getBase, getStep, onChange) {
+    let prevRaw = "";
+    el.addEventListener("focus", () => { prevRaw = el.value; });
+    el.addEventListener("keydown", (ev) => {
+      if ((ev.key === "ArrowUp" || ev.key === "ArrowDown") && el.value.trim() === "") {
+        ev.preventDefault();
+        const step = getStep();
+        const next = ev.key === "ArrowUp" ? getBase() + step : getBase() - step;
+        el.value = String(Number(next.toPrecision(4)));
+        prevRaw = el.value;
+        state[stateKey] = el.value;
+        onChange();
+      }
+    });
+    el.addEventListener("input", () => {
+      const v = el.value.trim();
+      if (prevRaw === "" && v !== "") {
+        const n = Number(v), s = getStep();
+        if (Math.abs(n - s) < 1e-12 || Math.abs(n + s) < 1e-12) {
+          el.value = String(Number((getBase() + (n > 0 ? s : -s)).toPrecision(4)));
+        }
+      }
+      prevRaw = el.value.trim();
+      state[stateKey] = prevRaw;
+      onChange();
+    });
+  }
+
+  function propUnit(prop) {
+    if (!prop?.unit) return "";
+    return prop.unit === "K" && state.tempUnit === "C" ? "°C" : prop.unit;
+  }
+
+  function computeStatsSummary(nums, decimals = 2) {
+    const clean = nums.filter((v) => v != null && !Number.isNaN(Number(v))).map(Number).sort((a, b) => a - b);
+    if (clean.length < 2) return "";
+    const min = clean[0], max = clean[clean.length - 1];
+    const mid = Math.floor(clean.length / 2);
+    const med = clean.length % 2 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+    const mean = clean.reduce((a, b) => a + b, 0) / clean.length;
+    return `Min ${fmtNum(min, decimals)} · Med ${fmtNum(med, decimals)} · Mean ${fmtNum(mean, decimals)} · Max ${fmtNum(max, decimals)}`;
+  }
+
+  const TICK_CHOICES = [3, 4, 5, 6, 8, 10];
+  function axisControlsHtml({ hasX = true, hasY = true } = {}) {
+    const ax = state.plotAxes;
+    const tickOpts = (cur) => TICK_CHOICES.map((n) => `<option value="${n}"${Number(cur) === n ? " selected" : ""}>${n + 1}</option>`).join("");
+    return `
+      <div class="pop-divider"></div>
+      ${hasX ? `<div class="pop-row"><span class="pop-label">X Range</span>
+        <div class="ctrl-group clip-group">
+          <input type="number" step="any" class="input range-input ax-xmin" placeholder="Auto" value="${esc(ax.xMin)}" aria-label="X min" />
+          <span class="clip-sep">–</span>
+          <input type="number" step="any" class="input range-input ax-xmax" placeholder="Auto" value="${esc(ax.xMax)}" aria-label="X max" />
+        </div>
+      </div>` : ""}
+      ${hasY ? `<div class="pop-row"><span class="pop-label">Y Range</span>
+        <div class="ctrl-group clip-group">
+          <input type="number" step="any" class="input range-input ax-ymin" placeholder="Auto" value="${esc(ax.yMin)}" aria-label="Y min" />
+          <span class="clip-sep">–</span>
+          <input type="number" step="any" class="input range-input ax-ymax" placeholder="Auto" value="${esc(ax.yMax)}" aria-label="Y max" />
+        </div>
+      </div>` : ""}
+      <div class="pop-row"><span class="pop-label">Ticks</span>
+        <div class="ctrl-group">
+          ${hasX ? `<span class="clip-sep">X</span><select class="select param-select ax-xt" style="min-width:48px">${tickOpts(ax.xTicks)}</select>` : ""}
+          ${hasY ? `<span class="clip-sep">Y</span><select class="select param-select ax-yt" style="min-width:48px">${tickOpts(ax.yTicks)}</select>` : ""}
+          <button type="button" class="btn small reset-mini-btn ax-rst" title="Reset axis ranges & ticks">↺</button>
+        </div>
+      </div>`;
+  }
+
+  function wireAxisControls(pop, rerender) {
+    const bindNum = (cls, key) => pop.querySelector(cls)?.addEventListener("change", (ev) => { state.plotAxes[key] = ev.target.value.trim(); rerender(); });
+    bindNum(".ax-xmin", "xMin");
+    bindNum(".ax-xmax", "xMax");
+    bindNum(".ax-ymin", "yMin");
+    bindNum(".ax-ymax", "yMax");
+    pop.querySelector(".ax-xt")?.addEventListener("change", (ev) => { state.plotAxes.xTicks = Number(ev.target.value); rerender(); });
+    pop.querySelector(".ax-yt")?.addEventListener("change", (ev) => { state.plotAxes.yTicks = Number(ev.target.value); rerender(); });
+    pop.querySelector(".ax-rst")?.addEventListener("click", () => {
+      state.plotAxes = defaultPlotAxes();
+      rerender();
+    });
+  }
+
   // ---- Standardized 18x10 Publication-Grade Periodic Table SVG/PNG Exporter ----
   function buildStandardizedPeriodicTableSvg(bgOpt = { bgMode: "theme" }) {
-    const cs = getComputedStyle(document.documentElement);
-    const cssVar = (v, fb) => cs.getPropertyValue(v).trim() || fb;
     const mode = bgOpt?.bgMode || "theme";
-    let bgPage = cssVar("--bg", "#0B1220");
-    let bgCard = cssVar("--surface", "#131D31");
-    let fgText = cssVar("--text", "#F1F5F9");
-    let fgMuted = cssVar("--text-muted", "#94A3B8");
-    let borderCol = cssVar("--border-strong", "#3B4E6E");
-    const accent = cssVar("--accent", "#3B82F6");
-    let emptyBg = cssVar("--tile-empty", "#1E293B");
-    let emptyFg = cssVar("--tile-empty-fg", "#64748B");
-    let dimBg = cssVar("--tile-dim", "#11192B");
-    let dimFg = cssVar("--tile-dim-fg", "#475569");
-    let ballBg = cssVar("--ball-bg", "#0F172A");
-
-    if (mode === "white") {
-      bgPage = "#FFFFFF"; bgCard = "#FFFFFF"; fgText = "#0F172A"; fgMuted = "#475569";
-      borderCol = "#CBD5E1"; emptyBg = "#E2E8F0"; emptyFg = "#64748B"; dimBg = "#F1F5F9"; dimFg = "#94A3B8"; ballBg = "#F8FAFC";
-    } else if (mode === "dark") {
-      bgPage = "#0B1220"; bgCard = "#131D31"; fgText = "#F1F5F9"; fgMuted = "#94A3B8";
-      borderCol = "#3B4E6E"; emptyBg = "#1E293B"; emptyFg = "#64748B"; dimBg = "#11192B"; dimFg = "#475569"; ballBg = "#0F172A";
-    } else if (mode === "custom") {
-      const c = bgOpt.customColor || "#FFFFFF";
-      const isLight = contrastText(c) === "#0F172A";
-      bgPage = c; bgCard = c;
-      fgText = isLight ? "#0F172A" : "#F1F5F9";
-      fgMuted = isLight ? "#475569" : "#CBD5E1";
-      borderCol = isLight ? "#CBD5E1" : "#475569";
-      emptyBg = isLight ? "#E2E8F0" : "#1E293B";
-      emptyFg = isLight ? "#64748B" : "#94A3B8";
-      ballBg = c;
-    }
+    const { bg: bgPage, surface: bgCard, text: fgText, muted: fgMuted, border: borderCol, accent, emptyBg, emptyFg, dimBg, dimFg, ballBg } = resolveExportPalette(bgOpt);
 
     const W = 1800, H = 1020;
     const padX = 36, padY = 36, gap = 8, fGap = 24;
@@ -542,7 +643,8 @@
     const lw = 9.4 * (tileW + gap);
     const availCount = ELEMENTS.filter((e) => { const v = resolveValue(e, prop).value; return v != null && v !== ""; }).length;
     const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${availCount} with data)`;
-    const title = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${activeParamSubtitle(prop)} — ${scope}${isNum && state.logScale ? " · Log10" : ""}`;
+    const u = propUnit(prop);
+    const title = `${prop.short}${u ? ` (${u})` : ""}${activeParamSubtitle(prop)} — ${scope}${isNum && state.logScale ? " · Log10" : ""}`;
     parts.push(`<text x="${(lx + lw / 2).toFixed(1)}" y="${(ly + 32).toFixed(1)}" text-anchor="middle" fill="${fgText}" font-size="22" font-weight="700">${esc(title)}</text>`);
 
     if (!isNum) {
@@ -563,7 +665,7 @@
       parts.push(`<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh}" rx="5" fill="url(#${gradId})" stroke="${borderCol}"/>`);
       for (let i = 0; i <= 4; i++) {
         const f = i / 4;
-        const val = state.logScale && vmin > 0 && vmax > 0 ? Math.pow(10, Math.log10(vmin) + f * (Math.log10(vmax) - Math.log10(vmin))) : vmin + f * (vmax - vmin);
+        const val = interpScale(vmin, vmax, f, state.logScale);
         parts.push(`<text x="${(bx + f * bw).toFixed(1)}" y="${(by + bh + 22).toFixed(1)}" text-anchor="middle" fill="${fgMuted}" font-size="15">${esc(fmtNum(val, prop.decimals))}</text>`);
       }
     }
@@ -625,18 +727,12 @@
   }
 
   function nativeOpenUrl(url) {
-    if (window.webkit?.messageHandlers?.litept) {
-      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "open_url", url }));
-    } else if (window.pywebview?.api?.open_url) {
-      window.pywebview.api.open_url(url);
-    } else {
-      window.open(url, "_blank", "noopener");
-    }
+    postNative("open_url", { url }, (fn) => fn(url), () => window.open(url, "_blank", "noopener"));
   }
 
   // ---- Color & Math Helpers ----
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  const esc = window.LitePTDiagrams.esc;
 
   function rgbToHex(r, g, b) { return "#" + [r, g, b].map((c) => c.toString(16).padStart(2, "0")).join(""); }
   function hexToRgb(hex) { const h = hex.replace("#", ""); return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
@@ -662,17 +758,14 @@
     return (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)) > 0.36 ? "#0F172A" : "#FFFFFF";
   }
 
-  function computeBounds(values, logScale, clipLow, clipHigh, symZero) {
+  function computeBounds(values, logScale, symZero = false) {
     let clean = values.filter((v) => v != null && !Number.isNaN(Number(v))).map(Number);
     if (logScale) clean = clean.filter((v) => v > 0);
     if (!clean.length) return [null, null];
-    clean.sort((a, b) => a - b);
-    const loPct = Math.max(0, Math.min(49, Number(clipLow) || 0));
-    const hiPct = Math.max(loPct + 1, Math.min(100, Number(clipHigh) || 100));
-    let vmin = clean[0], vmax = clean[clean.length - 1];
-    if ((loPct > 0 || hiPct < 100) && clean.length >= 4) {
-      vmin = clean[Math.max(0, Math.round((loPct / 100) * (clean.length - 1)))];
-      vmax = clean[Math.min(clean.length - 1, Math.round((hiPct / 100) * (clean.length - 1)))];
+    let vmin = clean[0], vmax = clean[0];
+    for (let i = 1; i < clean.length; i++) {
+      if (clean[i] < vmin) vmin = clean[i];
+      if (clean[i] > vmax) vmax = clean[i];
     }
     if (symZero && !logScale) { const m = Math.max(Math.abs(vmin), Math.abs(vmax)); vmin = -m; vmax = m; }
     if (vmin === vmax) {
@@ -713,11 +806,10 @@
   const BLOCK_COLORS = { s: "#2563EB", p: "#10B981", d: "#F59E0B", f: "#A855F7" };
   const ANION_ZS = new Set([1, 6, 7, 8, 9, 15, 16, 17, 34, 35, 52, 53]);
 
+  let cachedAccent = "#2563EB";
   function getBaseColor(e) {
     if (state.baseColorMode === "block") return BLOCK_COLORS[e.block] || "#64748B";
-    if (state.baseColorMode === "accent") {
-      return getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#3B82F6";
-    }
+    if (state.baseColorMode === "accent") return cachedAccent;
     if (state.baseColorMode === "custom") return state.baseColorCustom || "#3B82F6";
     return SERIES_COLOR[e.category] || "#3B82F6";
   }
@@ -794,8 +886,12 @@
       isDark = state.themeMode === "dark" || (state.themeMode === "auto" && mqlDark.matches);
       root.setAttribute("data-theme", isDark ? "dark" : "light");
     }
-    if (window.webkit?.messageHandlers?.litept) {
-      window.webkit.messageHandlers.litept.postMessage(JSON.stringify({ action: "set_theme", dark: isDark }));
+    const prevAccent = cachedAccent;
+    cachedAccent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#2563EB";
+    postNative("set_theme", { dark: isDark });
+    if (prevAccent !== cachedAccent && !state.useColor && state.baseColorMode === "accent" && TILE_REFS.length) {
+      renderPeriodicTable();
+      renderAllPanes();
     }
   }
   mqlDark.addEventListener("change", () => { if (state.themeMode === "auto") applyTheme(); });
@@ -814,7 +910,7 @@
     return out;
   }
 
-  function resolveValue(elem, prop) {
+  function resolveRawValue(elem, prop) {
     if (!prop.params || !prop.params.length) {
       if (prop.key === "std_reduction_potential") return { value: elem[prop.key], meta: elem.redox_couple || "" };
       if (prop.key === "nmr_active") return { value: elem[prop.key], meta: elem.nmr_isotope || "" };
@@ -827,9 +923,10 @@
     if (prop.param_kind === "temperature") {
       const T = Number(pvals.temp_k ?? 298);
       const tm = elem.melting_point, tb = elem.boiling_point;
-      if (tb != null && T >= tb) return { value: "Gas", meta: `${T} K` };
-      if (tm != null && T >= tm) return { value: "Liquid", meta: `${T} K` };
-      if (tm != null || tb != null) return { value: "Solid", meta: `${T} K` };
+      const tLbl = state.tempUnit === "C" ? `${Math.round(T - 273.15)} °C` : `${T} K`;
+      if (tb != null && T >= tb) return { value: "Gas", meta: tLbl };
+      if (tm != null && T >= tm) return { value: "Liquid", meta: tLbl };
+      if (tm != null || tb != null) return { value: "Solid", meta: tLbl };
       return { value: null, meta: "" };
     }
     if (prop.param_kind === "ionic") {
@@ -858,6 +955,14 @@
     return { value: elem[prop.key], meta: "" };
   }
 
+  function resolveValue(elem, prop) {
+    const res = resolveRawValue(elem, prop);
+    if (prop.unit === "K" && state.tempUnit === "C" && res.value != null && !Number.isNaN(Number(res.value))) {
+      return { value: Number((Number(res.value) - 273.15).toFixed(2)), meta: res.meta };
+    }
+    return res;
+  }
+
   function activeParamSubtitle(prop) {
     if (!prop.params || !prop.params.length) return "";
     const pvals = getPropParams(prop);
@@ -865,7 +970,10 @@
       const opt = prop.params[0].options.find((o) => o.value === pvals[prop.params[0].id]);
       return opt ? ` · ${opt.label}` : "";
     }
-    if (prop.param_kind === "temperature") return ` · ${Number(pvals.temp_k ?? 298)} K`;
+    if (prop.param_kind === "temperature") {
+      const tk = Number(pvals.temp_k ?? 298);
+      return state.tempUnit === "C" ? ` · ${Math.round(tk - 273.15)} °C` : ` · ${tk} K`;
+    }
     if (prop.param_kind === "ionic") {
       const parts = [];
       if (pvals.kind === "crystal") parts.push("Crystal");
@@ -884,7 +992,7 @@
     const sub = state.scopeMode === "subset" && state.selectedZs.length > 0;
     const pool = sub ? state.selectedZs.map((z) => BY_Z[z]) : ELEMENTS;
     const vals = pool.map((e) => resolveValue(e, prop).value).filter((v) => v != null);
-    let [vmin, vmax] = computeBounds(vals, state.logScale, 0, 100, Boolean(prop.signed) && (state.colormap === "bwr" || state.colormap === "coolwarm"));
+    let [vmin, vmax] = computeBounds(vals, state.logScale, Boolean(prop.signed) && (state.colormap === "bwr" || state.colormap === "coolwarm"));
     if (vmin != null && vmax != null) {
       autoColorMeta = { vmin, vmax, step: computeSmartStep(vmin, vmax) };
     }
@@ -909,22 +1017,29 @@
   // ---- Static Controls Init ----
   function populatePropertySelect() {
     const propSelect = $("prop-select");
-    const list = state.category === "All"
-      ? PROPERTIES
-      : PROPERTIES.filter((p) => p.group === state.category);
     propSelect.innerHTML = "";
-    for (const p of list) {
-      const opt = document.createElement("option");
-      opt.value = p.key;
-      const suffix = p.unit ? ` (${p.unit})` : (p.type !== "numeric" ? " · Discrete" : "");
-      opt.textContent = `${p.short}${suffix}`;
-      opt.title = PROP_DESCRIPTIONS[p.key] || p.label;
-      propSelect.appendChild(opt);
+    const byGroup = new Map();
+    for (const p of PROPERTIES) {
+      if (!byGroup.has(p.group)) byGroup.set(p.group, []);
+      byGroup.get(p.group).push(p);
     }
-    if (list.some((p) => p.key === state.property)) {
-      propSelect.value = state.property;
-    } else if (list.length) {
-      state.property = list[0].key;
+    for (const [grp, list] of byGroup.entries()) {
+      const og = document.createElement("optgroup");
+      og.label = grp;
+      for (const p of list) {
+        const opt = document.createElement("option");
+        opt.value = p.key;
+        const u = propUnit(p);
+        const suffix = u ? ` (${u})` : (p.type !== "numeric" ? " · Discrete" : "");
+        opt.textContent = `${p.short}${suffix}`;
+        opt.title = PROP_DESCRIPTIONS[p.key] || p.label;
+        og.appendChild(opt);
+      }
+      propSelect.appendChild(og);
+    }
+    if (PROP_BY_KEY[state.property]) propSelect.value = state.property;
+    else if (PROPERTIES.length) {
+      state.property = PROPERTIES[0].key;
       propSelect.value = state.property;
     }
   }
@@ -933,7 +1048,8 @@
     const tip = $("prop-info-tip");
     if (!tip) return;
     const desc = PROP_DESCRIPTIONS[prop.key] || `${prop.short} (${prop.group} property).`;
-    const unit = prop.unit ? ` (${prop.unit})` : "";
+    const u = propUnit(prop);
+    const unit = u ? ` (${u})` : "";
     tip.innerHTML = `<strong>${esc(prop.short)}${esc(unit)}</strong><br/>${esc(desc)}`;
   }
 
@@ -968,15 +1084,24 @@
     return Number((nice * mag).toPrecision(2));
   }
 
+  function updateFiltersBtnBadge() {
+    const btn = $("filters-btn");
+    if (!btn) return;
+    const prop = currentProp();
+    const hasVal = prop.type === "numeric" ? (state.fltValMin !== "" || state.fltValMax !== "") : Boolean(state.fltValCat);
+    const n = [state.fltPeriod, state.fltGroup, state.fltBlock, state.fltSeries].filter(Boolean).length + (hasVal ? 1 : 0);
+    btn.textContent = n ? `Filter (${n}) ▾` : "Filter ▾";
+    btn.classList.toggle("active-flt", n > 0);
+  }
+
   function updateValueFilterUI() {
     const prop = currentProp();
     const isNum = prop.type === "numeric";
-    const btn = $("flt-val-btn");
-    if (!btn) return;
     $("flt-val-num-wrap").classList.toggle("hidden", !isNum);
     $("flt-val-cat-wrap").classList.toggle("hidden", isNum);
     if (isNum) {
-      $("flt-val-title").textContent = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}`;
+      const u = propUnit(prop);
+      $("flt-val-title").textContent = `${prop.short}${u ? ` (${u})` : ""}`;
       const vals = ELEMENTS.map((e) => resolveValue(e, prop).value).filter((v) => v != null && !Number.isNaN(Number(v))).map(Number);
       const dMin = vals.length ? Math.min(...vals) : 0;
       const dMax = vals.length ? Math.max(...vals) : 100;
@@ -987,36 +1112,29 @@
       maxEl.step = String(step);
       minEl.placeholder = vals.length ? fmtNum(dMin, prop.decimals) : "Min";
       maxEl.placeholder = vals.length ? fmtNum(dMax, prop.decimals) : "Max";
-      const lo = state.fltValMin, hi = state.fltValMax;
-      if (lo !== "" && hi !== "") btn.textContent = `Val: ${lo}–${hi} ▾`;
-      else if (lo !== "") btn.textContent = `Val: ≥ ${lo} ▾`;
-      else if (hi !== "") btn.textContent = `Val: ≤ ${hi} ▾`;
-      else btn.textContent = "Value ▾";
-      btn.classList.toggle("active-flt", lo !== "" || hi !== "");
     } else {
       const cats = Object.keys(getCategoryColors(prop));
       const sel = $("flt-val-cat");
       sel.innerHTML = `<option value="">Any Value</option>` + cats.map((c) => `<option value="${esc(c)}"${c === state.fltValCat ? " selected" : ""}>${esc(c)}</option>`).join("");
-      btn.textContent = state.fltValCat ? `Val: ${state.fltValCat.slice(0, 10)} ▾` : "Value ▾";
-      btn.classList.toggle("active-flt", Boolean(state.fltValCat));
     }
+    updateFiltersBtnBadge();
+  }
+
+  function matchesFilters(e, skipField = null) {
+    if (skipField !== "period" && state.fltPeriod && String(e.period) !== state.fltPeriod) return false;
+    if (skipField !== "group" && state.fltGroup && String(e.group_id ?? "") !== state.fltGroup) return false;
+    if (skipField !== "block" && state.fltBlock && String(e.block) !== state.fltBlock) return false;
+    if (skipField !== "series" && state.fltSeries && String(e.category) !== state.fltSeries) return false;
+    return true;
   }
 
   function updateFilterOptions() {
-    const matchesExcept = (skipField) => ELEMENTS.filter((e) => {
-      if (skipField !== "period" && state.fltPeriod && String(e.period) !== state.fltPeriod) return false;
-      if (skipField !== "group" && state.fltGroup && String(e.group_id ?? "") !== state.fltGroup) return false;
-      if (skipField !== "block" && state.fltBlock && String(e.block) !== state.fltBlock) return false;
-      if (skipField !== "series" && state.fltSeries && String(e.category) !== state.fltSeries) return false;
-      if (!matchesValueFilter(e)) return false;
-      return true;
-    });
-
-    const syncSelect = (id, skipField, getVal, labelPrefix) => {
+    const valPool = ELEMENTS.filter(matchesValueFilter);
+    const syncSelect = (id, skipField, getVal) => {
       const sel = $(id);
-      const pool = matchesExcept(skipField);
       const counts = new Map();
-      for (const e of pool) {
+      for (const e of valPool) {
+        if (!matchesFilters(e, skipField)) continue;
         const v = String(getVal(e) ?? "");
         if (v) counts.set(v, (counts.get(v) || 0) + 1);
       }
@@ -1030,17 +1148,13 @@
       }
     };
 
-    syncSelect("flt-period", "period", (e) => e.period, "Period");
-    syncSelect("flt-group", "group", (e) => e.group_id, "Group");
-    syncSelect("flt-block", "block", (e) => e.block, "Block");
-    syncSelect("flt-series", "series", (e) => e.category, "Series");
+    syncSelect("flt-period", "period", (e) => e.period);
+    syncSelect("flt-group", "group", (e) => e.group_id);
+    syncSelect("flt-block", "block", (e) => e.block);
+    syncSelect("flt-series", "series", (e) => e.category);
   }
 
   function initControls() {
-    const groups = [...new Set(PROPERTIES.map((p) => p.group))];
-    const catSelect = $("cat-select");
-    catSelect.innerHTML = `<option value="All">All Categories</option>` + groups.map((g) => `<option value="${esc(g)}">${esc(g.replace(/\s*&\s*/g, " / "))}</option>`).join("");
-    catSelect.value = state.category;
     populatePropertySelect();
 
     syncCustomPacksToControls();
@@ -1054,9 +1168,9 @@
 
     // Populate Composable Filter dropdowns (Group 1..18 & Series)
     const fltGroup = $("flt-group");
-    fltGroup.innerHTML = `<option value="">Group: All</option>` + Array.from({ length: 18 }, (_, i) => `<option value="${i + 1}">Group ${i + 1}</option>`).join("");
+    fltGroup.innerHTML = `<option value="">All Groups</option>` + Array.from({ length: 18 }, (_, i) => `<option value="${i + 1}">Group ${i + 1}</option>`).join("");
     const fltSeries = $("flt-series");
-    fltSeries.innerHTML = `<option value="">Series: All</option>` + SERIES_LIST.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+    fltSeries.innerHTML = `<option value="">All Series</option>` + SERIES_LIST.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
 
     const applyFilters = () => {
       state.fltPeriod = $("flt-period").value;
@@ -1071,19 +1185,10 @@
       const anyActive = Boolean(state.fltPeriod || state.fltGroup || state.fltBlock || state.fltSeries || state.fltValMin !== "" || state.fltValMax !== "" || state.fltValCat);
       if (!anyActive) {
         state.selectedZs = [];
-        state.scopeMode = "bulk";
       } else {
-        state.selectedZs = ELEMENTS.filter((e) => {
-          if (state.fltPeriod && String(e.period) !== state.fltPeriod) return false;
-          if (state.fltGroup && String(e.group_id ?? "") !== state.fltGroup) return false;
-          if (state.fltBlock && String(e.block) !== state.fltBlock) return false;
-          if (state.fltSeries && String(e.category) !== state.fltSeries) return false;
-          if (!matchesValueFilter(e)) return false;
-          return true;
-        }).map((e) => e.z);
+        state.selectedZs = ELEMENTS.filter((e) => matchesFilters(e) && matchesValueFilter(e)).map((e) => e.z);
         if (state.selectedZs.length) {
           state.inspectedZ = state.selectedZs[0];
-          state.scopeMode = "subset";
         }
       }
       renderAll();
@@ -1091,65 +1196,30 @@
     };
     ["flt-period", "flt-group", "flt-block", "flt-series"].forEach((id) => $(id).addEventListener("change", applyFilters));
 
-    // Value Filter popover wiring
-    const fltValPop = $("flt-val-popover");
-    $("flt-val-btn").addEventListener("click", (ev) => {
+    // Unified Filter popover wiring (Structural + Value)
+    const fltPop = $("filters-popover");
+    $("filters-btn").addEventListener("click", (ev) => {
       ev.stopPropagation();
-      const wasHidden = fltValPop.classList.contains("hidden");
-      document.querySelectorAll(".plot-pop").forEach((p) => p.classList.add("hidden"));
-      $("visual-popover")?.classList.add("hidden");
+      const wasHidden = fltPop.classList.contains("hidden");
+      closeAllPopovers();
       if (wasHidden) {
         updateValueFilterUI();
-        const r = $("flt-val-btn").getBoundingClientRect();
-        fltValPop.style.top = `${Math.round(r.bottom + 5)}px`;
-        fltValPop.style.left = `${Math.max(8, Math.min(window.innerWidth - 268, Math.round(r.left)))}px`;
-        fltValPop.style.right = "auto";
-        fltValPop.classList.remove("hidden");
+        updateFilterOptions();
+        positionFloatingPopover($("filters-btn"), fltPop, 275, false);
       }
     });
-    fltValPop.addEventListener("click", (ev) => ev.stopPropagation());
-    const wireSmartNumberInput = (el, stateKey, getBase) => {
-      let prevRaw = "";
-      el.addEventListener("focus", () => { prevRaw = el.value; });
-      el.addEventListener("keydown", (ev) => {
-        if ((ev.key === "ArrowUp" || ev.key === "ArrowDown") && el.value.trim() === "") {
-          ev.preventDefault();
-          const base = getBase();
-          const next = ev.key === "ArrowUp" ? base + valFilterMeta.step : base - valFilterMeta.step;
-          el.value = String(Number(next.toPrecision(4)));
-          prevRaw = el.value;
-          state[stateKey] = el.value;
-          applyFilters();
-        }
-      });
-      el.addEventListener("input", () => {
-        const v = el.value.trim();
-        // Handle native spinner click when input started empty (browsers jump to +step or -step from 0)
-        if (prevRaw === "" && v !== "") {
-          const n = Number(v);
-          const s = valFilterMeta.step;
-          if (Math.abs(n - s) < 1e-12 || Math.abs(n + s) < 1e-12) {
-            const base = getBase();
-            const dir = n > 0 ? 1 : -1;
-            const seeded = Number((base + dir * s).toPrecision(4));
-            el.value = String(seeded);
-          }
-        }
-        prevRaw = el.value.trim();
-        state[stateKey] = prevRaw;
-        applyFilters();
-      });
-    };
-    wireSmartNumberInput($("flt-val-min"), "fltValMin", () => valFilterMeta.dataMin);
-    wireSmartNumberInput($("flt-val-max"), "fltValMax", () => valFilterMeta.dataMax);
+    fltPop.addEventListener("click", (ev) => ev.stopPropagation());
+    wireSmartNumberInput($("flt-val-min"), "fltValMin", () => valFilterMeta.dataMin, () => valFilterMeta.step, applyFilters);
+    wireSmartNumberInput($("flt-val-max"), "fltValMax", () => valFilterMeta.dataMax, () => valFilterMeta.step, applyFilters);
     $("flt-val-cat").addEventListener("change", () => { state.fltValCat = $("flt-val-cat").value; applyFilters(); });
-    $("flt-val-clear").addEventListener("click", () => {
+    $("flt-struct-clear").addEventListener("click", () => {
       state.fltValMin = state.fltValMax = state.fltValCat = "";
       $("flt-val-min").value = "";
       $("flt-val-max").value = "";
+      ["flt-period", "flt-group", "flt-block", "flt-series"].forEach((id) => { $(id).value = ""; });
       applyFilters();
     });
-    $("flt-val-done").addEventListener("click", () => fltValPop.classList.add("hidden"));
+    $("flt-struct-done").addEventListener("click", () => fltPop.classList.add("hidden"));
 
     updateValueFilterUI();
     updateFilterOptions();
@@ -1169,11 +1239,15 @@
     let isDraggingTiles = false;
     let dragAction = "add";
     const dragTouched = new Set();
+    let dragRaf = 0;
 
     document.addEventListener("mouseup", () => {
       if (!isDraggingTiles) return;
       isDraggingTiles = false;
       dragTouched.clear();
+      if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+      if (state.scopeMode === "subset") renderPeriodicTable();
+      renderAllPanes();
       persistSettings();
     });
 
@@ -1184,7 +1258,13 @@
       if (dragAction === "add" && idx < 0) state.selectedZs.push(z);
       else if (dragAction === "remove" && idx >= 0) state.selectedZs.splice(idx, 1);
       state.inspectedZ = z;
-      renderAll();
+      if (state.scopeMode === "bulk") {
+        TILE_BY_Z[z]?.tile.classList.toggle("selected", dragAction === "add");
+        $("sel-badge").textContent = `Selected: ${state.selectedZs.length} (Bulk)`;
+        if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; renderAllPanes(); });
+      } else {
+        if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; renderPeriodicTable(); renderAllPanes(); });
+      }
     };
 
     for (const e of ELEMENTS) {
@@ -1193,12 +1273,32 @@
       tile.dataset.z = e.z;
       tile.style.gridRow = e.row + 1;
       tile.style.gridColumn = e.col + 1;
-      tile.innerHTML = `<span class="tile-z">${e.z}</span><span class="tile-sym">${e.symbol}</span><span class="tile-val"></span>`;
+      tile.innerHTML = `<span class="tile-z">${e.z}</span><span class="tile-sym">${e.symbol}</span><span class="tile-val"></span><div class="tile-ball hidden"></div>`;
+      const ref = {
+        z: e.z,
+        elem: e,
+        tile,
+        valEl: tile.querySelector(".tile-val"),
+        ballEl: tile.querySelector(".tile-ball"),
+      };
+      TILE_REFS.push(ref);
+      TILE_BY_Z[e.z] = ref;
       tile.addEventListener("mousedown", (ev) => {
         if (ev.button !== 0) return;
         ev.preventDefault();
         if (SINGLE_SELECT_PROPS.has(currentProp().key)) {
           toggleSelectElement(e.z);
+          return;
+        }
+        if (ev.shiftKey && state.inspectedZ) {
+          const lo = Math.min(state.inspectedZ, e.z);
+          const hi = Math.max(state.inspectedZ, e.z);
+          const sel = new Set(state.selectedZs);
+          for (let rz = lo; rz <= hi; rz++) if (BY_Z[rz]) sel.add(rz);
+          state.selectedZs = [...sel];
+          state.inspectedZ = e.z;
+          renderAll();
+          persistSettings();
           return;
         }
         isDraggingTiles = true;
@@ -1214,7 +1314,8 @@
       ptableGrid.appendChild(tile);
     }
 
-    $("status-meta").textContent = `LitePT v${BOOT.version} · ${ELEMENTS.length} elements · ${PROPERTIES.length} properties`;
+    const srcSub = $("sources-subtitle");
+    if (srcSub) srcSub.textContent = `LitePT v${BOOT.version} · ${ELEMENTS.length} elements · ${PROPERTIES.length} properties — primary scientific references`;
   }
 
   // ---- Top Bar & Dock Layout Sync ----
@@ -1225,27 +1326,44 @@
     host.classList.remove("hidden");
     host.innerHTML = "";
     if (prop.param_kind === "temperature") {
-      const curT = Math.max(0, Math.min(6000, Number(pvals.temp_k ?? 298)));
+      const curK = Math.max(0, Math.min(6000, Number(pvals.temp_k ?? 298)));
+      const isC = state.tempUnit === "C";
+      const minV = isC ? -273 : 0, maxV = isC ? 5727 : 6000;
+      const curDisp = isC ? Math.round(curK - 273.15) : curK;
+      const unitLbl = isC ? "°C" : "K";
+      const presets = isC ? [["-196°C", 77], ["25°C", 298], ["1200°C", 1473], ["2700°C", 2973]] : [["77K", 77], ["1500K", 1500], ["3000K", 3000]];
       host.innerHTML = `
         <span class="param-label">T</span>
-        <input id="temp-slider" class="temp-slider" type="range" min="0" max="6000" step="10" value="${curT}" />
-        <input id="temp-num" class="input temp-num" type="number" min="0" max="6000" step="10" value="${curT}" />
-        <span class="clip-sep">K</span>
-        <button type="button" class="btn small reset-mini-btn" data-t="298" title="Reset to 298 K">↺</button>
-        <button type="button" class="chip" data-t="77">77K</button>
-        <button type="button" class="chip" data-t="1500">1500K</button>
-        <button type="button" class="chip" data-t="3000">3000K</button>
+        <input id="temp-slider" class="temp-slider" type="range" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
+        <input id="temp-num" class="input temp-num" type="number" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
+        <span class="clip-sep">${unitLbl}</span>
+        <button type="button" class="btn small reset-mini-btn" data-tk="298" title="Reset to room temp">↺</button>
+        ${presets.map(([lbl, tk]) => `<button type="button" class="btn small" data-tk="${tk}">${lbl}</button>`).join("")}
       `;
-      const setT = (val) => {
-        const clamped = Math.max(0, Math.min(6000, Math.round(Number(val) || 0)));
+      const setTK = (valK, live = false) => {
+        const clamped = Math.max(0, Math.min(6000, Math.round(Number(valK) || 0)));
         if (!state.propParams[prop.key]) state.propParams[prop.key] = {};
         state.propParams[prop.key].temp_k = String(clamped);
-        renderAll();
-        persistSettings();
+        const disp = isC ? Math.round(clamped - 273.15) : clamped;
+        const sl = $("temp-slider"), nm = $("temp-num");
+        if (sl) sl.value = String(disp);
+        if (nm) nm.value = String(disp);
+        if (live) {
+          if (!tempRaf) {
+            tempRaf = requestAnimationFrame(() => { tempRaf = 0; renderPeriodicTable(); renderAllPanes(); });
+          }
+        } else {
+          if (tempRaf) { cancelAnimationFrame(tempRaf); tempRaf = 0; }
+          renderPeriodicTable();
+          renderAllPanes();
+          persistSettings();
+        }
       };
-      $("temp-slider").addEventListener("input", (ev) => setT(ev.target.value));
-      $("temp-num").addEventListener("change", (ev) => setT(ev.target.value));
-      host.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => setT(b.dataset.t)));
+      const setDisp = (v, live = false) => setTK(isC ? Number(v) + 273.15 : Number(v), live);
+      $("temp-slider").addEventListener("input", (ev) => setDisp(ev.target.value, true));
+      $("temp-slider").addEventListener("change", (ev) => setDisp(ev.target.value, false));
+      $("temp-num").addEventListener("change", (ev) => setDisp(ev.target.value, false));
+      host.querySelectorAll("[data-tk]").forEach((b) => b.addEventListener("click", () => setTK(b.dataset.tk, false)));
       return;
     }
     for (const pdef of prop.params) {
@@ -1280,6 +1398,9 @@
     ws.classList.toggle("dock-right", state.dockPosition === "right");
     $("panel-area").style.flexBasis = `${state.panelSize}px`;
     $("pane-1").classList.toggle("hidden", !state.splitOpen);
+    $("pane-splitter").classList.toggle("hidden", !state.splitOpen);
+    $("pane-0").style.flex = state.splitOpen ? `${state.splitRatio} 1 0` : "1 1 0";
+    $("pane-1").style.flex = `${1 - state.splitRatio} 1 0`;
     $("split-toggle-btn").textContent = state.splitOpen ? "⊟" : "⊞";
     $("dock-toggle-btn").textContent = state.dockPosition === "right" ? "⬓" : "◧";
 
@@ -1328,10 +1449,14 @@
     }
 
     const isSingle = SINGLE_SELECT_PROPS.has(prop.key);
-    $("scope-group")?.classList.toggle("disabled", isSingle);
+    $("scope-wrap")?.classList.toggle("disabled", isSingle);
     document.querySelector(".filter-group")?.classList.toggle("disabled", isSingle);
     const selAllBtn = $("select-all-btn");
     if (selAllBtn) selAllBtn.disabled = isSingle;
+    const invBtn = $("invert-btn");
+    if (invBtn) invBtn.disabled = isSingle;
+    const clrBtn = $("clear-btn");
+    if (clrBtn) clrBtn.disabled = state.selectedZs.length === 0;
     if (isSingle && state.selectedZs.length > 1) {
       state.selectedZs = [state.selectedZs[state.selectedZs.length - 1]];
       state.scopeMode = "bulk";
@@ -1342,11 +1467,16 @@
     $("size-shape-select").value = state.sizeShape;
     $("base-color-select").value = state.baseColorMode;
     document.querySelectorAll("#scope-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.scope === state.scopeMode));
+    document.querySelectorAll("#temp-unit-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tunit === state.tempUnit));
     $("reverse-cmap-chk").checked = state.reverseCmap;
     syncLayout();
   }
 
   // ---- Periodic Table Render ----
+  const TILE_REFS = [];
+  const TILE_BY_Z = {};
+  let tempRaf = 0;
+
   function renderPeriodicTable() {
     const prop = currentProp();
     const isNum = prop.type === "numeric";
@@ -1357,46 +1487,55 @@
     const catColors = isNum ? {} : getCategoryColors(prop);
     const useBalls = isNum && state.useSize;
     const useColor = isNum && state.useColor;
+    const shape = state.sizeShape;
+    let availCount = 0;
 
     $("sel-badge").textContent = `Selected: ${state.selectedZs.length} (${subActive ? "Subset" : "Bulk"})`;
 
-    $("ptable-grid").querySelectorAll(".tile[data-z]").forEach((tile) => {
-      const z = Number(tile.dataset.z);
-      const e = BY_Z[z];
+    for (let i = 0; i < TILE_REFS.length; i++) {
+      const { z, elem: e, tile, valEl, ballEl } = TILE_REFS[i];
       const isSel = selSet.has(z);
       tile.classList.toggle("selected", isSel);
       tile.classList.toggle("ball-tile", useBalls);
-      const oldBall = tile.querySelector(".tile-ball");
-      if (oldBall) oldBall.remove();
 
-      const valEl = tile.querySelector(".tile-val");
       const raw = resolveValue(e, prop).value;
+      const hasVal = raw != null && raw !== "";
+      if (hasVal) availCount++;
 
       if (subActive && !isSel) {
+        ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-dim)";
         tile.style.color = "var(--tile-dim-fg)";
         valEl.textContent = isSG ? (e.space_group_hm || "—") : (isNum ? fmtNum(raw, prop.decimals) : (raw || "—"));
-        return;
+        continue;
       }
-      if (raw == null || raw === "") {
+      if (!hasVal) {
+        ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-empty)";
         tile.style.color = "var(--tile-empty-fg)";
         valEl.textContent = "—";
-        return;
+        continue;
       }
       if (!isNum) {
+        ballEl.className = "tile-ball hidden";
         const bg = catColors[isSG ? e.crystal_system : String(raw)] || "#64748B";
         tile.style.background = bg;
         tile.style.color = contrastText(bg);
         valEl.textContent = isSG ? e.space_group_hm : String(raw).slice(0, 7);
-        return;
+        continue;
       }
 
       const t = normalizeVal(raw, vmin, vmax, state.logScale);
       valEl.textContent = fmtNum(raw, prop.decimals);
-      if (t == null) { tile.style.background = "var(--tile-empty)"; tile.style.color = "var(--tile-empty-fg)"; return; }
+      if (t == null) {
+        ballEl.className = "tile-ball hidden";
+        tile.style.background = "var(--tile-empty)";
+        tile.style.color = "var(--tile-empty-fg)";
+        continue;
+      }
 
       if (!useBalls) {
+        ballEl.className = "tile-ball hidden";
         const bg = useColor ? interpolateCmap(state.colormap, t) : getBaseColor(e);
         tile.style.background = bg;
         tile.style.color = contrastText(bg);
@@ -1404,32 +1543,30 @@
         tile.style.background = "var(--ball-bg)";
         tile.style.color = "var(--text)";
         const ballColor = useColor ? interpolateCmap(state.colormap, t) : getBaseColor(e);
-        const shape = state.sizeShape;
-        const ball = document.createElement("div");
         if (shape === "bar") {
-          ball.className = "tile-ball shape-bar";
-          ball.style.height = `${Math.round(14 + 86 * t)}%`;
-          ball.style.background = ballColor;
-          ball.style.opacity = "0.70";
+          ballEl.className = "tile-ball shape-bar";
+          ballEl.style.height = `${Math.round(14 + 86 * t)}%`;
+          ballEl.style.aspectRatio = "";
+          ballEl.style.background = ballColor;
+          ballEl.style.opacity = "0.70";
         } else {
           const pct = Math.round(28 + 60 * Math.sqrt(t));
           const extraCls = shape === "sphere" ? "" : (shape === "circle" ? " flat-ball" : ` shape-${shape}`);
-          ball.className = `tile-ball${extraCls}`;
-          ball.style.height = `${pct}%`;
-          ball.style.aspectRatio = "1 / 1";
-          ball.style.background = shape === "sphere"
+          ballEl.className = `tile-ball${extraCls}`;
+          ballEl.style.height = `${pct}%`;
+          ballEl.style.aspectRatio = "1 / 1";
+          ballEl.style.background = shape === "sphere"
             ? `radial-gradient(circle at 32% 30%, rgba(255,255,255,0.58) 0%, ${ballColor} 45%, ${ballColor} 100%)`
             : ballColor;
-          ball.style.opacity = shape === "sphere" ? "0.88" : "0.76";
+          ballEl.style.opacity = shape === "sphere" ? "0.88" : "0.76";
         }
-        tile.appendChild(ball);
       }
-    });
+    }
 
     // Legend
-    const availCount = ELEMENTS.filter((e) => { const v = resolveValue(e, prop).value; return v != null && v !== ""; }).length;
     const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${availCount} with data)`;
-    const unitTag = prop.unit ? ` (${prop.unit})` : "";
+    const u = propUnit(prop);
+    const unitTag = u ? ` (${u})` : "";
     const paramSub = activeParamSubtitle(prop);
     const scaleTag = (isNum && (useColor || useBalls) && state.logScale ? " · Log10" : "")
       + (useColor && (state.colorMin !== "" || state.colorMax !== "") ? " · Custom Range" : "");
@@ -1448,14 +1585,13 @@
     } else if (vmin == null || vmax == null) {
       bodyHtml = `<div style="color:var(--text-muted)">No numeric data available for current selection</div>`;
     } else if (useBalls && !useColor) {
-      const shape = state.sizeShape;
       const sampleColor = state.baseColorMode === "custom" ? state.baseColorCustom : "#3B82F6";
       const sampleBg = shape === "sphere"
         ? `radial-gradient(circle at 32% 30%, rgba(255,255,255,0.6), ${sampleColor} 50%)`
         : sampleColor;
       const sampleCls = shape === "sphere" ? "ball-sample" : (shape === "circle" ? "ball-sample flat-ball" : `ball-sample shape-${shape}`);
       bodyHtml = `<div class="ball-legend">${[0, 0.25, 0.5, 0.75, 1].map((f) => {
-        const val = state.logScale && vmin > 0 && vmax > 0 ? Math.pow(10, Math.log10(vmin) + f * (Math.log10(vmax) - Math.log10(vmin))) : vmin + f * (vmax - vmin);
+        const val = interpScale(vmin, vmax, f, state.logScale);
         const px = Math.round(10 + 22 * Math.sqrt(f));
         const wPx = shape === "bar" ? 16 : px;
         const hPx = shape === "bar" ? Math.round(6 + 24 * f) : px;
@@ -1466,10 +1602,7 @@
       bodyHtml = `<div style="color:var(--text-muted);font-size:11px">${lbl} (Colormap &amp; Size off)</div>`;
     } else {
       const grad = Array.from({ length: 16 }, (_, i) => `${interpolateCmap(state.colormap, i / 15)} ${(i / 15 * 100).toFixed(1)}%`).join(", ");
-      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => {
-        const val = state.logScale && vmin > 0 && vmax > 0 ? Math.pow(10, Math.log10(vmin) + f * (Math.log10(vmax) - Math.log10(vmin))) : vmin + f * (vmax - vmin);
-        return `<span>${fmtNum(val, prop.decimals)}</span>`;
-      }).join("");
+      const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${fmtNum(interpScale(vmin, vmax, f, state.logScale), prop.decimals)}</span>`).join("");
       bodyHtml = `<div class="colorbar-wrap"><div class="colorbar" style="background:linear-gradient(90deg, ${grad})"></div><div class="colorbar-ticks">${ticks}</div></div>`;
     }
 
@@ -1511,9 +1644,25 @@
       <div class="spacer"></div>
       <input type="text" class="input small insp-filter-input" placeholder="Filter properties..." value="${esc(state.inspFilter)}" />
     `;
+    const buildRowsHtml = () => {
+      const filt = state.inspFilter.trim().toLowerCase();
+      const rows = [];
+      for (const p of PROPERTIES) {
+        if (filt && !p.short.toLowerCase().includes(filt) && !p.group.toLowerCase().includes(filt) && !p.key.toLowerCase().includes(filt)) continue;
+        const res = resolveValue(e, p);
+        let vstr = fmtNum(res.value, p.decimals);
+        const pu = propUnit(p);
+        if (pu && res.value != null && res.value !== "") vstr += ` ${pu}`;
+        if (res.meta && res.value != null) vstr += ` [${res.meta}]`;
+        const desc = PROP_DESCRIPTIONS[p.key] || p.label;
+        rows.push(`<tr title="${esc(desc)}"><td>${esc(p.group)}</td><td>${esc(p.short + activeParamSubtitle(p))}</td><td class="num">${esc(vstr)}</td></tr>`);
+      }
+      return rows.join("");
+    };
     tb.querySelector(".insp-filter-input").addEventListener("input", (ev) => {
       state.inspFilter = ev.target.value;
-      renderAllPanes();
+      const tbody = body.querySelector("tbody");
+      if (tbody) tbody.innerHTML = buildRowsHtml();
     });
     tb.appendChild(createExportButton(() => {
       const jsonStr = JSON.stringify(e, null, 2);
@@ -1521,7 +1670,7 @@
         const lines = ["Category,Property,Value,Unit"];
         for (const p of PROPERTIES) {
           const res = resolveValue(e, p);
-          lines.push(`"${p.group}","${p.short}","${res.value ?? ""}","${p.unit || ""}"`);
+          lines.push(`"${p.group}","${p.short}","${res.value ?? ""}","${propUnit(p)}"`);
         }
         return lines.join("\n") + "\n";
       };
@@ -1553,18 +1702,6 @@
     const heroBg = SERIES_COLOR[e.category] || "#7C2D12";
     const shells = Array.isArray(e.electron_shells) ? e.electron_shells : [];
     const massStr = e.atomic_weight != null ? Number(e.atomic_weight).toFixed(3).replace(/\.?0+$/, "") : "—";
-    const filt = state.inspFilter.trim().toLowerCase();
-
-    const rows = [];
-    for (const p of PROPERTIES) {
-      if (filt && !p.short.toLowerCase().includes(filt) && !p.group.toLowerCase().includes(filt) && !p.key.toLowerCase().includes(filt)) continue;
-      const res = resolveValue(e, p);
-      let vstr = fmtNum(res.value, p.decimals);
-      if (p.unit && res.value != null && res.value !== "") vstr += ` ${p.unit}`;
-      if (res.meta && res.value != null) vstr += ` [${res.meta}]`;
-      const desc = PROP_DESCRIPTIONS[p.key] || p.label;
-      rows.push(`<tr title="${esc(desc)}"><td>${esc(p.group)}</td><td>${esc(p.short + activeParamSubtitle(p))}</td><td class="num">${esc(vstr)}</td></tr>`);
-    }
 
     body.innerHTML = `
       <div class="inspector-layout">
@@ -1588,7 +1725,7 @@
         <div class="table-scroll">
           <table class="data-table">
             <thead><tr><th>Category</th><th>Property</th><th class="num">Value</th></tr></thead>
-            <tbody>${rows.join("")}</tbody>
+            <tbody>${buildRowsHtml()}</tbody>
           </table>
         </div>
       </div>`;
@@ -1624,6 +1761,7 @@
 
     tb.querySelector(".plot-type-sel")?.addEventListener("change", (ev) => {
       state.plotMode = ev.target.value;
+      state.plotAxes = defaultPlotAxes();
       renderAllPanes();
       persistSettings();
     });
@@ -1631,11 +1769,15 @@
 
   function renderBarChartPane(tb, body, prefixHtml = "") {
     const prop = currentProp();
-    const unitStr = prop.unit ? ` (${prop.unit})` : "";
+    const u = propUnit(prop);
+    const unitStr = u ? ` (${u})` : "";
     const logTag = prop.type === "numeric" && state.logScale ? " · Log10" : "";
+    const items = state.selectedZs.map((z) => ({ z, sym: BY_Z[z].symbol, elem: BY_Z[z], val: resolveValue(BY_Z[z], prop).value }));
+    const statsText = prop.type === "numeric" ? computeStatsSummary(items.map((it) => it.val), prop.decimals) : "";
     tb.innerHTML = `
       ${prefixHtml}
       <span class="card-title">${esc(prop.short)}${esc(unitStr)}${esc(activeParamSubtitle(prop))}${logTag}</span>
+      ${statsText ? `<span class="stats-strip" title="${esc(statsText)}">${esc(statsText)}</span>` : ""}
       <div class="spacer"></div>
       <div class="segmented small">
         <button type="button" class="seg-btn${state.sortMode === "value" ? " active" : ""}" data-s="value">Value</button>
@@ -1653,7 +1795,6 @@
       return;
     }
 
-    const items = state.selectedZs.map((z) => ({ z, sym: BY_Z[z].symbol, elem: BY_Z[z], val: resolveValue(BY_Z[z], prop).value }));
     if (prop.type === "numeric" && state.sortMode === "value") {
       items.sort((a, b) => (a.val == null ? 1 : b.val == null ? -1 : Number(b.val) - Number(a.val)));
     } else {
@@ -1667,14 +1808,13 @@
       wrap.innerHTML = items.map((it) => {
         const vstr = it.val || "Unknown";
         const bg = catColors[prop.type === "space_group" ? it.elem.crystal_system : String(vstr)] || "#64748B";
-        return `<div class="bar-row"><div class="bar-lbl">${it.sym} (${it.z})</div><div><span class="cat-pill-bar" style="background:${bg};color:${contrastText(bg)}">${esc(vstr)}</span></div><div class="bar-num"></div></div>`;
+        return `<div class="bar-row" data-z="${it.z}" title="Click to inspect ${it.sym}"><button type="button" class="row-del-btn" data-rm="${it.z}" title="Remove ${it.sym}">×</button><div class="bar-lbl">${it.sym} (${it.z})</div><div><span class="cat-pill-bar" style="background:${bg};color:${contrastText(bg)}">${esc(vstr)}</span></div><div class="bar-num"></div></div>`;
       }).join("");
     } else {
       const valid = items.filter((it) => it.val != null);
       if (!valid.length) { body.innerHTML = `<div class="empty-hint">No numeric data for selected elements.</div>`; return; }
-      // Use the EXACT same bounds, log scale, clip, and colormap as the main Periodic Table!
       const [cmin, cmax] = activeBounds(prop);
-      const [bmin, bmax] = computeBounds(valid.map((x) => x.val), state.logScale, 0, 100, false);
+      const [bmin, bmax] = computeBounds(valid.map((x) => x.val), state.logScale, false);
       const barMin = state.logScale ? (cmin ?? bmin) : (bmin != null && bmin > 0 && !prop.signed ? 0 : (bmin ?? 0));
       const barMax = state.logScale ? (cmax ?? bmax) : (bmax === barMin ? barMin + 1 : bmax);
       wrap.innerHTML = valid.map((it) => {
@@ -1693,9 +1833,21 @@
           const tCol = normalizeVal(v, cmin, cmax, false);
           col = !state.useColor ? getBaseColor(it.elem) : interpolateCmap(state.colormap, tCol ?? 0.5);
         }
-        return `<div class="bar-row"><div class="bar-lbl">${it.sym} (${it.z})</div><div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div><div class="bar-num">${fmtNum(v, prop.decimals)}</div></div>`;
+        return `<div class="bar-row" data-z="${it.z}" title="Click to inspect ${it.sym}"><button type="button" class="row-del-btn" data-rm="${it.z}" title="Remove ${it.sym}">×</button><div class="bar-lbl">${it.sym} (${it.z})</div><div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div><div class="bar-num">${fmtNum(v, prop.decimals)}</div></div>`;
       }).join("");
     }
+    wrap.querySelectorAll(".bar-row").forEach((row) => {
+      row.addEventListener("click", () => {
+        state.inspectedZ = Number(row.dataset.z);
+        renderAllPanes();
+      });
+    });
+    wrap.querySelectorAll(".row-del-btn").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        removeSelectedElement(Number(btn.dataset.rm));
+      });
+    });
     body.appendChild(wrap);
   }
 
@@ -1703,9 +1855,13 @@
   function renderTablePane(tb, body) {
     const prop = currentProp();
     const colKeys = [prop.key, ...state.tableCols.filter((k) => PROP_BY_KEY[k] && k !== prop.key)];
+    const statsText = prop.type === "numeric"
+      ? computeStatsSummary(state.selectedZs.map((z) => resolveValue(BY_Z[z], prop).value), prop.decimals)
+      : "";
 
     tb.innerHTML = `
       <button type="button" class="btn small cols-open-btn">Columns (${colKeys.length}) ▾</button>
+      ${statsText ? `<span class="stats-strip" title="${esc(statsText)}">${esc(statsText)}</span>` : ""}
       <div class="spacer"></div>
     `;
     tb.querySelector(".cols-open-btn").addEventListener("click", openColsModal);
@@ -1728,7 +1884,7 @@
             },
             onConfirm: () => {
               if (!state.selectedZs.length) { setStatus("Select at least one element to export CSV."); return; }
-              nativeExportCsv("litept_comparison.csv", buildCsv());
+              nativeExportFile("litept_comparison.csv", buildCsv(), "utf-8");
             },
           },
           {
@@ -1745,7 +1901,10 @@
     const headers = [
       { key: "symbol", label: "El", cls: "ctr" },
       { key: "z", label: "Z", cls: "num" },
-      ...colKeys.map((k) => ({ key: k, label: PROP_BY_KEY[k].short + (PROP_BY_KEY[k].unit ? ` (${PROP_BY_KEY[k].unit})` : ""), cls: PROP_BY_KEY[k].type === "numeric" ? "num" : "" })),
+      ...colKeys.map((k) => {
+        const pu = propUnit(PROP_BY_KEY[k]);
+        return { key: k, label: PROP_BY_KEY[k].short + (pu ? ` (${pu})` : ""), cls: PROP_BY_KEY[k].type === "numeric" ? "num" : "" };
+      }),
     ];
 
     const getCell = (e, k) => (PROP_BY_KEY[k] ? resolveValue(e, PROP_BY_KEY[k]).value : e[k]);
@@ -1762,32 +1921,51 @@
     const scroll = document.createElement("div");
     scroll.className = "table-scroll";
     scroll.innerHTML = `<table class="data-table">
-      <thead><tr>${headers.map((h) => `<th class="${h.cls}" data-col="${h.key}">${esc(h.label)}${state.tableSortCol === h.key ? (state.tableSortAsc ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
-      <tbody>${rows.map((e) => `<tr>${headers.map((h) => `<td class="${h.cls}">${esc(h.key === "symbol" || h.key === "z" ? String(e[h.key]) : fmtNum(getCell(e, h.key), PROP_BY_KEY[h.key]?.decimals ?? 2))}</td>`).join("")}</tr>`).join("")}</tbody>
+      <thead><tr><th class="ctr" style="width:28px"></th>${headers.map((h) => `<th class="${h.cls}" data-col="${h.key}">${esc(h.label)}${state.tableSortCol === h.key ? (state.tableSortAsc ? " ▲" : " ▼") : ""}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map((e) => `<tr class="clickable-row" data-z="${e.z}" title="Click to inspect ${e.symbol}"><td class="ctr"><button type="button" class="row-del-btn" data-rm="${e.z}" title="Remove ${e.symbol}">×</button></td>${headers.map((h) => `<td class="${h.cls}">${esc(h.key === "symbol" || h.key === "z" ? String(e[h.key]) : fmtNum(getCell(e, h.key), PROP_BY_KEY[h.key]?.decimals ?? 2))}</td>`).join("")}</tr>`).join("")}</tbody>
     </table>`;
-    scroll.querySelectorAll("th").forEach((th) => th.addEventListener("click", () => {
+    scroll.querySelectorAll("th[data-col]").forEach((th) => th.addEventListener("click", () => {
       const k = th.dataset.col;
       if (state.tableSortCol === k) state.tableSortAsc = !state.tableSortAsc;
       else { state.tableSortCol = k; state.tableSortAsc = true; }
       renderAllPanes();
     }));
+    scroll.querySelectorAll("tbody tr[data-z]").forEach((tr) => tr.addEventListener("click", () => {
+      state.inspectedZ = Number(tr.dataset.z);
+      renderAllPanes();
+    }));
+    scroll.querySelectorAll(".row-del-btn").forEach((btn) => btn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      removeSelectedElement(Number(btn.dataset.rm));
+    }));
     body.appendChild(scroll);
   }
 
   // 4. Dedicated X vs Y Scatter Pane (+ Trend, Histogram, Box Plot Panes)
-  function getScatterColor(e, mode) {
-    if (mode === "family") return SERIES_COLOR[e.category] || "#3B82F6";
-    if (mode === "block") return BLOCK_COLORS[e.block] || "#64748B";
-    if (mode === "period") return CAT_PALETTE[((e.period || 1) - 1) % CAT_PALETTE.length];
+  function makeScatterColorResolver(mode) {
+    if (mode === "family") return (e) => SERIES_COLOR[e.category] || "#3B82F6";
+    if (mode === "block") return (e) => BLOCK_COLORS[e.block] || "#64748B";
+    if (mode === "period") return (e) => CAT_PALETTE[((e.period || 1) - 1) % CAT_PALETTE.length];
     if (mode === "property") {
       const p = currentProp();
       if (p.type === "numeric") {
         const [vmin, vmax] = activeBounds(p);
-        const t = normalizeVal(resolveValue(e, p).value, vmin, vmax, state.logScale);
-        return t != null ? interpolateCmap(state.colormap, t) : "#64748B";
+        return (e) => {
+          const t = normalizeVal(resolveValue(e, p).value, vmin, vmax, state.logScale);
+          return t != null ? interpolateCmap(state.colormap, t) : "#64748B";
+        };
       }
     }
-    return "#3B82F6";
+    return () => "#3B82F6";
+  }
+
+  function bindPopInputs(pop, bindings, rerender) {
+    for (const [sel, key, kind] of bindings) {
+      pop.querySelector(sel)?.addEventListener("change", (ev) => {
+        state[key] = kind === "bool" ? ev.target.checked : (kind === "num" ? Number(ev.target.value) : ev.target.value);
+        rerender();
+      });
+    }
   }
 
   function renderScatterPane(tb, body, prefixHtml = "") {
@@ -1817,92 +1995,92 @@
       <select class="select param-select sc-y-cat" aria-label="Y Category">${catOpts}</select>
       <select class="select param-select sc-y" aria-label="Y Property">${propOpts}</select>
       <div class="spacer"></div>
-      <div class="popover-anchor">
-        <button type="button" class="btn small sc-opts-btn" title="Plot settings">⚙</button>
-        <div class="plot-pop hidden" style="width:285px">
-          <div class="pop-row"><span class="pop-label">Axes</span>
-            <div class="ctrl-group"><label class="chk-label"><input type="checkbox" class="sc-lx"${state.scatterLogX ? " checked" : ""}/>LogX</label><label class="chk-label"><input type="checkbox" class="sc-ly"${state.scatterLogY ? " checked" : ""}/>LogY</label></div>
-          </div>
-          <div class="pop-row"><span class="pop-label">Scope</span>
-            <select class="select param-select sc-scope"><option value="selected"${state.scatterScope === "selected" ? " selected" : ""}>Selected (or All)</option><option value="all"${state.scatterScope === "all" ? " selected" : ""}>Always All</option></select>
-          </div>
-          <div class="pop-row"><span class="pop-label">Regression</span>
-            <select class="select param-select sc-fitm"><option value="linear"${state.scatterFitMode === "linear" ? " selected" : ""}>Linear</option><option value="quad"${state.scatterFitMode === "quad" ? " selected" : ""}>Quadratic</option><option value="none"${state.scatterFitMode === "none" ? " selected" : ""}>None</option></select>
-          </div>
-          <div class="pop-row"><span class="pop-label">Color By</span>
-            <select class="select param-select sc-col">
-              <option value="family"${state.scatterColor === "family" ? " selected" : ""}>Series / Family</option>
-              <option value="property"${state.scatterColor === "property" ? " selected" : ""}>Active Prop</option>
-              <option value="block"${state.scatterColor === "block" ? " selected" : ""}>Orbital Block</option>
-              <option value="period"${state.scatterColor === "period" ? " selected" : ""}>Period (1–7)</option>
-              <option value="uniform"${state.scatterColor === "uniform" ? " selected" : ""}>Uniform</option>
-            </select>
-          </div>
-          <div class="pop-row"><span class="pop-label">Labels</span>
-            <select class="select param-select sc-lbl">
-              <option value="selected"${state.scatterLabels === "selected" ? " selected" : ""}>Selected</option>
-              <option value="extremes"${state.scatterLabels === "extremes" ? " selected" : ""}>Extremes</option>
-              <option value="all"${state.scatterLabels === "all" ? " selected" : ""}>All</option>
-              <option value="none"${state.scatterLabels === "none" ? " selected" : ""}>None</option>
-            </select>
-          </div>
-          <div class="pop-row"><span class="pop-label">Point Size</span>
-            <div class="ctrl-group"><input type="range" class="temp-slider sc-rad" style="width:95px" min="2.0" max="7.0" step="0.5" value="${state.scatterRadius}" /><button type="button" class="btn small reset-mini-btn sc-rad-rst" title="Reset point size">↺</button></div>
-          </div>
-          <div class="pop-row"><span class="pop-label">Opacity</span>
-            <div class="ctrl-group"><input type="range" class="temp-slider sc-op" style="width:95px" min="0.3" max="1.0" step="0.05" value="${state.scatterOpacity}" /><button type="button" class="btn small reset-mini-btn sc-op-rst" title="Reset opacity">↺</button></div>
-          </div>
-          <div class="pop-row"><span class="pop-label">Overlays</span>
-            <div class="ctrl-group">
-              <label class="chk-label"><input type="checkbox" class="sc-grid"${state.scatterGrid ? " checked" : ""}/>Grid</label>
-              <label class="chk-label"><input type="checkbox" class="sc-xh"${state.scatterCrosshair ? " checked" : ""}/>Crosshair</label>
-              <label class="chk-label"><input type="checkbox" class="sc-id"${state.scatterIdentity ? " checked" : ""}/>y=x</label>
-            </div>
-          </div>
-          <div class="pop-divider"></div>
-          <div class="pop-row">
-            <span class="pop-label">Defaults</span>
-            <button type="button" class="btn small sc-rst-all">↺ Reset Plot Settings</button>
-          </div>
-        </div>
-      </div>
-      <button type="button" class="btn small sc-exp" title="Expand plot">⤢</button>
     `;
-
-    const plotPop = tb.querySelector(".plot-pop");
-    tb.querySelector(".sc-opts-btn").addEventListener("click", (ev) => { ev.stopPropagation(); plotPop.classList.toggle("hidden"); });
-    plotPop.addEventListener("click", (ev) => ev.stopPropagation());
 
     const rerender = () => { renderAllPanes(); persistSettings(); };
     tb.querySelector(".sc-y-cat").addEventListener("change", (ev) => {
       state.scatterYCat = ev.target.value;
       const nextList = state.scatterYCat === "All" ? numProps : numProps.filter((p) => p.group === state.scatterYCat);
       if (nextList.length && !nextList.some((p) => p.key === state.scatterY)) state.scatterY = nextList[0].key;
+      state.plotAxes = defaultPlotAxes();
       rerender();
     });
-    tb.querySelector(".sc-y").addEventListener("change", (ev) => { state.scatterY = ev.target.value; rerender(); });
-    tb.querySelector(".sc-lx").addEventListener("change", (ev) => { state.scatterLogX = ev.target.checked; rerender(); });
-    tb.querySelector(".sc-ly").addEventListener("change", (ev) => { state.scatterLogY = ev.target.checked; rerender(); });
-    tb.querySelector(".sc-scope").addEventListener("change", (ev) => { state.scatterScope = ev.target.value; rerender(); });
-    tb.querySelector(".sc-fitm").addEventListener("change", (ev) => { state.scatterFitMode = ev.target.value; rerender(); });
-    tb.querySelector(".sc-col").addEventListener("change", (ev) => { state.scatterColor = ev.target.value; rerender(); });
-    tb.querySelector(".sc-lbl").addEventListener("change", (ev) => { state.scatterLabels = ev.target.value; rerender(); });
-    tb.querySelector(".sc-grid").addEventListener("change", (ev) => { state.scatterGrid = ev.target.checked; rerender(); });
-    tb.querySelector(".sc-xh").addEventListener("change", (ev) => { state.scatterCrosshair = ev.target.checked; rerender(); });
-    tb.querySelector(".sc-id").addEventListener("change", (ev) => { state.scatterIdentity = ev.target.checked; rerender(); });
-    tb.querySelector(".sc-rad").addEventListener("change", (ev) => { state.scatterRadius = Number(ev.target.value); rerender(); });
-    tb.querySelector(".sc-op").addEventListener("change", (ev) => { state.scatterOpacity = Number(ev.target.value); rerender(); });
-    tb.querySelector(".sc-rad-rst").addEventListener("click", () => { state.scatterRadius = 3.8; rerender(); });
-    tb.querySelector(".sc-op-rst").addEventListener("click", () => { state.scatterOpacity = 0.82; rerender(); });
-    tb.querySelector(".sc-rst-all").addEventListener("click", () => {
-      state.scatterLogX = false; state.scatterLogY = false; state.scatterScope = "selected";
-      state.scatterFitMode = "linear"; state.scatterColor = "family"; state.scatterLabels = "selected";
-      state.scatterGrid = true; state.scatterCrosshair = true; state.scatterIdentity = false;
-      state.scatterRadius = 3.8; state.scatterOpacity = 0.82;
-      rerender();
-    });
+    tb.querySelector(".sc-y").addEventListener("change", (ev) => { state.scatterY = ev.target.value; state.plotAxes = defaultPlotAxes(); rerender(); });
+
+    tb.appendChild(createSettingsPopover({
+      title: "Plot settings",
+      width: 285,
+      bodyHtml: `
+        <div class="pop-row"><span class="pop-label">Axes</span>
+          <div class="ctrl-group"><label class="chk-label"><input type="checkbox" class="sc-lx"${state.scatterLogX ? " checked" : ""}/>LogX</label><label class="chk-label"><input type="checkbox" class="sc-ly"${state.scatterLogY ? " checked" : ""}/>LogY</label></div>
+        </div>
+        <div class="pop-row"><span class="pop-label">Scope</span>
+          <select class="select param-select sc-scope"><option value="selected"${state.scatterScope === "selected" ? " selected" : ""}>Selected (or All)</option><option value="all"${state.scatterScope === "all" ? " selected" : ""}>Always All</option></select>
+        </div>
+        <div class="pop-row"><span class="pop-label">Regression</span>
+          <select class="select param-select sc-fitm"><option value="linear"${state.scatterFitMode === "linear" ? " selected" : ""}>Linear</option><option value="quad"${state.scatterFitMode === "quad" ? " selected" : ""}>Quadratic</option><option value="none"${state.scatterFitMode === "none" ? " selected" : ""}>None</option></select>
+        </div>
+        <div class="pop-row"><span class="pop-label">Color By</span>
+          <select class="select param-select sc-col">
+            <option value="family"${state.scatterColor === "family" ? " selected" : ""}>Series / Family</option>
+            <option value="property"${state.scatterColor === "property" ? " selected" : ""}>Active Prop</option>
+            <option value="block"${state.scatterColor === "block" ? " selected" : ""}>Orbital Block</option>
+            <option value="period"${state.scatterColor === "period" ? " selected" : ""}>Period (1–7)</option>
+            <option value="uniform"${state.scatterColor === "uniform" ? " selected" : ""}>Uniform</option>
+          </select>
+        </div>
+        <div class="pop-row"><span class="pop-label">Labels</span>
+          <select class="select param-select sc-lbl">
+            <option value="selected"${state.scatterLabels === "selected" ? " selected" : ""}>Selected</option>
+            <option value="extremes"${state.scatterLabels === "extremes" ? " selected" : ""}>Extremes</option>
+            <option value="all"${state.scatterLabels === "all" ? " selected" : ""}>All</option>
+            <option value="none"${state.scatterLabels === "none" ? " selected" : ""}>None</option>
+          </select>
+        </div>
+        <div class="pop-row"><span class="pop-label">Point Size</span>
+          <div class="ctrl-group"><input type="range" class="temp-slider sc-rad" style="width:95px" min="2.0" max="7.0" step="0.5" value="${state.scatterRadius}" /><button type="button" class="btn small reset-mini-btn sc-rad-rst" title="Reset point size">↺</button></div>
+        </div>
+        <div class="pop-row"><span class="pop-label">Opacity</span>
+          <div class="ctrl-group"><input type="range" class="temp-slider sc-op" style="width:95px" min="0.3" max="1.0" step="0.05" value="${state.scatterOpacity}" /><button type="button" class="btn small reset-mini-btn sc-op-rst" title="Reset opacity">↺</button></div>
+        </div>
+        <div class="pop-row"><span class="pop-label">Overlays</span>
+          <div class="ctrl-group">
+            <label class="chk-label"><input type="checkbox" class="sc-grid"${state.scatterGrid ? " checked" : ""}/>Grid</label>
+            <label class="chk-label"><input type="checkbox" class="sc-xh"${state.scatterCrosshair ? " checked" : ""}/>Crosshair</label>
+            <label class="chk-label"><input type="checkbox" class="sc-id"${state.scatterIdentity ? " checked" : ""}/>y=x</label>
+          </div>
+        </div>
+        ${axisControlsHtml({ hasX: true, hasY: true })}
+        <div class="pop-divider"></div>
+        <div class="pop-row">
+          <span class="pop-label">Defaults</span>
+          <button type="button" class="btn small sc-rst-all">↺ Reset Plot Settings</button>
+        </div>`,
+      onInit: (pop) => {
+        wireAxisControls(pop, rerender);
+        bindPopInputs(pop, [
+          [".sc-lx", "scatterLogX", "bool"], [".sc-ly", "scatterLogY", "bool"],
+          [".sc-scope", "scatterScope", "str"], [".sc-fitm", "scatterFitMode", "str"],
+          [".sc-col", "scatterColor", "str"], [".sc-lbl", "scatterLabels", "str"],
+          [".sc-grid", "scatterGrid", "bool"], [".sc-xh", "scatterCrosshair", "bool"],
+          [".sc-id", "scatterIdentity", "bool"], [".sc-rad", "scatterRadius", "num"],
+          [".sc-op", "scatterOpacity", "num"],
+        ], rerender);
+        pop.querySelector(".sc-rad-rst").addEventListener("click", () => { state.scatterRadius = 3.8; rerender(); });
+        pop.querySelector(".sc-op-rst").addEventListener("click", () => { state.scatterOpacity = 0.82; rerender(); });
+        pop.querySelector(".sc-rst-all").addEventListener("click", () => {
+          state.scatterLogX = false; state.scatterLogY = false; state.scatterScope = "selected";
+          state.scatterFitMode = "linear"; state.scatterColor = "family"; state.scatterLabels = "selected";
+          state.scatterGrid = true; state.scatterCrosshair = true; state.scatterIdentity = false;
+          state.scatterRadius = 3.8; state.scatterOpacity = 0.82;
+          state.plotAxes = defaultPlotAxes();
+          rerender();
+        });
+      },
+    }));
 
     const py = PROP_BY_KEY[state.scatterY] || numProps[0];
+    const colorResolver = makeScatterColorResolver(state.scatterColor);
     const scOpts = {
       logX: state.scatterLogX,
       logY: state.scatterLogY,
@@ -1915,114 +2093,84 @@
       showCrosshair: state.scatterCrosshair,
       pointRadius: state.scatterRadius,
       pointOpacity: state.scatterOpacity,
-      getColor: getScatterColor,
+      getColor: (e) => colorResolver(e),
+      ...state.plotAxes,
+      unitX: propUnit(px),
+      unitY: propUnit(py),
     };
 
-    const wrap = document.createElement("div");
-    wrap.className = "diag-canvas";
-    wrap.innerHTML = D.renderScatter(ELEMENTS, new Set(state.selectedZs), px, py, resolveValue, scOpts, 580, 235);
-    D.attachInteractivity(wrap, toggleSelectElement);
-    body.appendChild(wrap);
-
-    const scExpBtn = tb.querySelector(".sc-exp");
-    scExpBtn.before(createExportButton(() => openImageExportModal({
+    mountDiagramCanvas(tb, body, {
+      renderSvg: (w, h) => D.renderScatter(ELEMENTS, new Set(state.selectedZs), px, py, resolveValue, scOpts, w, h),
       title: `Export Plot: ${px.short} vs ${py.short}`,
+      expandTitle: `X vs Y: ${px.short} vs ${py.short}`,
       baseName: `litept_${px.key}_vs_${py.key}`,
-      buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-      baseW: 700,
-      baseH: 340,
-    }), "Export scatter plot"));
-    scExpBtn.addEventListener("click", () => {
-      openDiagModal(`X vs Y: ${px.short} vs ${py.short}`, D.renderScatter(ELEMENTS, new Set(state.selectedZs), px, py, resolveValue, scOpts, 900, 520));
+      exportTip: "Export scatter plot",
     });
   }
 
   function renderTrendPane(tb, body, prefixHtml = "") {
     const D = window.LitePTDiagrams;
     const prop = currentProp();
-    tb.innerHTML = `
-      ${prefixHtml}
-      <div class="spacer"></div>
-      <div class="popover-anchor">
-        <button type="button" class="btn small tr-opts-btn" title="Trend settings">⚙</button>
-        <div class="plot-pop hidden" style="width:215px">
-          <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="tr-ly"${state.trendLogY ? " checked" : ""}/>LogY</label></div>
-          <div class="pop-row"><span class="pop-label">Lines</span><label class="chk-label"><input type="checkbox" class="tr-ln"${state.trendLines ? " checked" : ""}/>Connect Periods</label></div>
-          <div class="pop-row"><span class="pop-label">Guides</span><label class="chk-label"><input type="checkbox" class="tr-pb"${state.trendPeriods ? " checked" : ""}/>Period Breaks</label></div>
-        </div>
-      </div>
-      <button type="button" class="btn small tr-exp" title="Expand plot">⤢</button>
-    `;
-    const pop = tb.querySelector(".plot-pop");
-    tb.querySelector(".tr-opts-btn").addEventListener("click", (ev) => { ev.stopPropagation(); pop.classList.toggle("hidden"); });
-    pop.addEventListener("click", (ev) => ev.stopPropagation());
     const rerender = () => { renderAllPanes(); persistSettings(); };
-    tb.querySelector(".tr-ly").addEventListener("change", (ev) => { state.trendLogY = ev.target.checked; rerender(); });
-    tb.querySelector(".tr-ln").addEventListener("change", (ev) => { state.trendLines = ev.target.checked; rerender(); });
-    tb.querySelector(".tr-pb").addEventListener("change", (ev) => { state.trendPeriods = ev.target.checked; rerender(); });
+    tb.innerHTML = `${prefixHtml}<div class="spacer"></div>`;
+    tb.appendChild(createSettingsPopover({
+      title: "Trend settings",
+      width: 265,
+      bodyHtml: `
+        <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="tr-ly"${state.trendLogY ? " checked" : ""}/>LogY</label></div>
+        <div class="pop-row"><span class="pop-label">Lines</span><label class="chk-label"><input type="checkbox" class="tr-ln"${state.trendLines ? " checked" : ""}/>Connect Periods</label></div>
+        <div class="pop-row"><span class="pop-label">Guides</span><label class="chk-label"><input type="checkbox" class="tr-pb"${state.trendPeriods ? " checked" : ""}/>Period Breaks</label></div>
+        ${axisControlsHtml({ hasX: true, hasY: true })}`,
+      onInit: (pop) => {
+        wireAxisControls(pop, rerender);
+        bindPopInputs(pop, [[".tr-ly", "trendLogY", "bool"], [".tr-ln", "trendLines", "bool"], [".tr-pb", "trendPeriods", "bool"]], rerender);
+      },
+    }));
 
-    const opts = { logY: state.trendLogY, showLines: state.trendLines, showPeriods: state.trendPeriods, getColor: (e) => getScatterColor(e, "property") };
-    const wrap = document.createElement("div");
-    wrap.className = "diag-canvas";
-    wrap.innerHTML = D.renderPeriodicTrend(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 580, 235);
-    D.attachInteractivity(wrap, toggleSelectElement);
-    body.appendChild(wrap);
-
-    const expBtn = tb.querySelector(".tr-exp");
-    expBtn.before(createExportButton(() => openImageExportModal({
+    const trendColor = makeScatterColorResolver("property");
+    const opts = { logY: state.trendLogY, showLines: state.trendLines, showPeriods: state.trendPeriods, getColor: trendColor, ...state.plotAxes, unit: propUnit(prop) };
+    mountDiagramCanvas(tb, body, {
+      renderSvg: (w, h) => D.renderPeriodicTrend(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
       title: `Export Periodic Trend: ${prop.short}`,
+      expandTitle: `Periodic Trend: ${prop.short} vs Z`,
       baseName: `litept_trend_${prop.key}`,
-      buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-      baseW: 700,
-      baseH: 340,
-    }), "Export periodic trend"));
-    expBtn.addEventListener("click", () => openDiagModal(`Periodic Trend: ${prop.short} vs Z`, D.renderPeriodicTrend(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 900, 520)));
+      exportTip: "Export periodic trend",
+    });
   }
 
   function renderHistPane(tb, body, prefixHtml = "") {
     const D = window.LitePTDiagrams;
     const prop = currentProp();
-    tb.innerHTML = `
-      ${prefixHtml}
-      <div class="spacer"></div>
-      <div class="popover-anchor">
-        <button type="button" class="btn small hi-opts-btn" title="Histogram settings">⚙</button>
-        <div class="plot-pop hidden" style="width:240px">
-          <div class="pop-row"><span class="pop-label">Bins (${state.histBins})</span><div class="ctrl-group"><input type="range" class="temp-slider hi-bins" style="width:92px" min="6" max="30" step="2" value="${state.histBins}" /><button type="button" class="btn small reset-mini-btn hi-bins-rst" title="Reset bins to 16">↺</button></div></div>
-          <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="hi-lx"${state.histLogX ? " checked" : ""}/>LogX</label></div>
-        </div>
-      </div>
-      <button type="button" class="btn small hi-exp" title="Expand plot">⤢</button>
-    `;
-    const pop = tb.querySelector(".plot-pop");
-    tb.querySelector(".hi-opts-btn").addEventListener("click", (ev) => { ev.stopPropagation(); pop.classList.toggle("hidden"); });
-    pop.addEventListener("click", (ev) => ev.stopPropagation());
     const rerender = () => { renderAllPanes(); persistSettings(); };
-    tb.querySelector(".hi-bins").addEventListener("change", (ev) => { state.histBins = Number(ev.target.value); rerender(); });
-    tb.querySelector(".hi-bins-rst").addEventListener("click", () => { state.histBins = 16; rerender(); });
-    tb.querySelector(".hi-lx").addEventListener("change", (ev) => { state.histLogX = ev.target.checked; rerender(); });
+    tb.innerHTML = `${prefixHtml}<div class="spacer"></div>`;
+    tb.appendChild(createSettingsPopover({
+      title: "Histogram settings",
+      width: 265,
+      bodyHtml: `
+        <div class="pop-row"><span class="pop-label">Bins (${state.histBins})</span><div class="ctrl-group"><input type="range" class="temp-slider hi-bins" style="width:92px" min="6" max="30" step="2" value="${state.histBins}" /><button type="button" class="btn small reset-mini-btn hi-bins-rst" title="Reset bins to 16">↺</button></div></div>
+        <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="hi-lx"${state.histLogX ? " checked" : ""}/>LogX</label></div>
+        ${axisControlsHtml({ hasX: true, hasY: true })}`,
+      onInit: (pop) => {
+        wireAxisControls(pop, rerender);
+        bindPopInputs(pop, [[".hi-bins", "histBins", "num"], [".hi-lx", "histLogX", "bool"]], rerender);
+        pop.querySelector(".hi-bins-rst").addEventListener("click", () => { state.histBins = 16; rerender(); });
+      },
+    }));
 
-    const opts = { bins: state.histBins, logX: state.histLogX };
-    const wrap = document.createElement("div");
-    wrap.className = "diag-canvas";
-    wrap.innerHTML = D.renderHistogram(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 580, 235);
-    D.attachInteractivity(wrap, toggleSelectElement);
-    body.appendChild(wrap);
-
-    const expBtn = tb.querySelector(".hi-exp");
-    expBtn.before(createExportButton(() => openImageExportModal({
+    const opts = { bins: state.histBins, logX: state.histLogX, ...state.plotAxes, unit: propUnit(prop) };
+    mountDiagramCanvas(tb, body, {
+      renderSvg: (w, h) => D.renderHistogram(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
       title: `Export Histogram: ${prop.short}`,
+      expandTitle: `Distribution: ${prop.short}`,
       baseName: `litept_hist_${prop.key}`,
-      buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-      baseW: 700,
-      baseH: 340,
-    }), "Export histogram"));
-    expBtn.addEventListener("click", () => openDiagModal(`Distribution: ${prop.short}`, D.renderHistogram(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 900, 520)));
+      exportTip: "Export histogram",
+    });
   }
 
   function renderBoxPane(tb, body, prefixHtml = "") {
     const D = window.LitePTDiagrams;
     const prop = currentProp();
+    const rerender = () => { renderAllPanes(); persistSettings(); };
     tb.innerHTML = `
       ${prefixHtml}
       <span class="param-label">By</span>
@@ -2032,39 +2180,29 @@
         <option value="period"${state.boxGroupBy === "period" ? " selected" : ""}>Period (1–7)</option>
       </select>
       <div class="spacer"></div>
-      <div class="popover-anchor">
-        <button type="button" class="btn small bx-opts-btn" title="Box plot settings">⚙</button>
-        <div class="plot-pop hidden" style="width:205px">
-          <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="bx-ly"${state.boxLogY ? " checked" : ""}/>LogY</label></div>
-          <div class="pop-row"><span class="pop-label">Overlay</span><label class="chk-label"><input type="checkbox" class="bx-pts"${state.boxShowPoints ? " checked" : ""}/>Show Points</label></div>
-        </div>
-      </div>
-      <button type="button" class="btn small bx-exp" title="Expand plot">⤢</button>
     `;
-    const pop = tb.querySelector(".plot-pop");
-    tb.querySelector(".bx-opts-btn").addEventListener("click", (ev) => { ev.stopPropagation(); pop.classList.toggle("hidden"); });
-    pop.addEventListener("click", (ev) => ev.stopPropagation());
-    const rerender = () => { renderAllPanes(); persistSettings(); };
     tb.querySelector(".bx-grp").addEventListener("change", (ev) => { state.boxGroupBy = ev.target.value; rerender(); });
-    tb.querySelector(".bx-ly").addEventListener("change", (ev) => { state.boxLogY = ev.target.checked; rerender(); });
-    tb.querySelector(".bx-pts").addEventListener("change", (ev) => { state.boxShowPoints = ev.target.checked; rerender(); });
+    tb.appendChild(createSettingsPopover({
+      title: "Box plot settings",
+      width: 260,
+      bodyHtml: `
+        <div class="pop-row"><span class="pop-label">Scale</span><label class="chk-label"><input type="checkbox" class="bx-ly"${state.boxLogY ? " checked" : ""}/>LogY</label></div>
+        <div class="pop-row"><span class="pop-label">Overlay</span><label class="chk-label"><input type="checkbox" class="bx-pts"${state.boxShowPoints ? " checked" : ""}/>Show Points</label></div>
+        ${axisControlsHtml({ hasX: false, hasY: true })}`,
+      onInit: (pop) => {
+        wireAxisControls(pop, rerender);
+        bindPopInputs(pop, [[".bx-ly", "boxLogY", "bool"], [".bx-pts", "boxShowPoints", "bool"]], rerender);
+      },
+    }));
 
-    const opts = { groupBy: state.boxGroupBy, logY: state.boxLogY, showPoints: state.boxShowPoints };
-    const wrap = document.createElement("div");
-    wrap.className = "diag-canvas";
-    wrap.innerHTML = D.renderGroupBoxPlot(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 580, 235);
-    D.attachInteractivity(wrap, toggleSelectElement);
-    body.appendChild(wrap);
-
-    const expBtn = tb.querySelector(".bx-exp");
-    expBtn.before(createExportButton(() => openImageExportModal({
+    const opts = { groupBy: state.boxGroupBy, logY: state.boxLogY, showPoints: state.boxShowPoints, ...state.plotAxes, unit: propUnit(prop) };
+    mountDiagramCanvas(tb, body, {
+      renderSvg: (w, h) => D.renderGroupBoxPlot(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
       title: `Export Box Plot: ${prop.short}`,
+      expandTitle: `Box Plot: ${prop.short}`,
       baseName: `litept_box_${prop.key}`,
-      buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-      baseW: 700,
-      baseH: 340,
-    }), "Export box plot"));
-    expBtn.addEventListener("click", () => openDiagModal(`Box Plot: ${prop.short}`, D.renderGroupBoxPlot(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, 900, 520)));
+      exportTip: "Export box plot",
+    });
   }
 
   // 5. Contextual Explore Pane (driven directly by the main Property dropdown!)
@@ -2086,15 +2224,7 @@
             <button type="button" class="chip" data-jump="ionization_energy">IE Shell-Jump</button>
           </div>
         </div>`;
-      body.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => {
-        state.category = "All";
-        $("cat-select").value = "All";
-        state.property = b.dataset.jump;
-        populatePropertySelect();
-        applyPropertyDefaults(currentProp());
-        renderAll();
-        persistSettings();
-      }));
+      body.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => jumpToProperty(b.dataset.jump)));
       return;
     }
 
@@ -2104,8 +2234,8 @@
     }
 
     const selElems = state.selectedZs.length ? state.selectedZs.map((z) => BY_Z[z]) : [BY_Z[state.inspectedZ] || BY_Z[26]];
-    let html = "";
     let title = prop.short;
+    let renderSvg = null;
 
     if (etype === "pt" || etype === "vapor") {
       const mode = etype === "vapor" ? "vapor" : state.ptSubMode;
@@ -2115,45 +2245,33 @@
           <button type="button" class="seg-btn${mode === "vapor" ? " active" : ""}" data-pt="vapor">Vapor P</button>
         </div>
         <div class="spacer"></div>
-        <button type="button" class="btn small dg-exp">⤢</button>
       `;
       tb.querySelectorAll("[data-pt]").forEach((b) => b.addEventListener("click", () => { state.ptSubMode = b.dataset.pt; renderAllPanes(); }));
       title = mode === "vapor" ? "Vapor Pressure (Clausius–Clapeyron)" : "P–T Phase Diagram";
-      html = mode === "vapor" ? D.renderVaporPressure(selElems, 580, 235) : D.renderPTPhase(selElems, 580, 235);
-      tb.querySelector(".dg-exp").addEventListener("click", () => openDiagModal(title, mode === "vapor" ? D.renderVaporPressure(selElems, 900, 520) : D.renderPTPhase(selElems, 900, 520)));
+      renderSvg = (w, h) => (mode === "vapor" ? D.renderVaporPressure(selElems, w, h) : D.renderPTPhase(selElems, w, h));
     } else if (etype === "pourbaix") {
       const pElem = BY_Z[state.selectedZs[0] || state.inspectedZ] || BY_Z[26];
       title = `Pourbaix Diagram: ${pElem.symbol}–H₂O (298 K)`;
-      tb.innerHTML = `<span class="card-title">${esc(title)}</span><div class="spacer"></div><button type="button" class="btn small dg-exp">⤢</button>`;
-      html = D.renderPourbaix(pElem, 580, 235);
-      tb.querySelector(".dg-exp").addEventListener("click", () => openDiagModal(title, D.renderPourbaix(pElem, 900, 520)));
+      tb.innerHTML = `<span class="card-title">${esc(title)}</span><div class="spacer"></div>`;
+      renderSvg = (w, h) => D.renderPourbaix(pElem, w, h);
     } else if (etype === "debye") {
-      tb.innerHTML = `<span class="card-title">Debye Heat Capacity Cv(T)</span><div class="spacer"></div><button type="button" class="btn small dg-exp">⤢</button>`;
+      tb.innerHTML = `<span class="card-title">Debye Heat Capacity Cv(T)</span><div class="spacer"></div>`;
       title = "Debye Molar Heat Capacity Cv(T)";
-      html = D.renderDebye(selElems, 580, 235);
-      tb.querySelector(".dg-exp").addEventListener("click", () => openDiagModal(title, D.renderDebye(selElems, 900, 520)));
+      renderSvg = (w, h) => D.renderDebye(selElems, w, h);
     } else if (etype === "ie") {
-      tb.innerHTML = `<span class="card-title">Ionization Energies (1st–6th)</span><div class="spacer"></div><button type="button" class="btn small dg-exp">⤢</button>`;
+      tb.innerHTML = `<span class="card-title">Ionization Energies (1st–6th)</span><div class="spacer"></div>`;
       title = "Successive Ionization Energies (1st–6th)";
-      html = D.renderIESteps(selElems, 580, 235);
-      tb.querySelector(".dg-exp").addEventListener("click", () => openDiagModal(title, D.renderIESteps(selElems, 900, 520)));
+      renderSvg = (w, h) => D.renderIESteps(selElems, w, h);
     }
 
-    const wrap = document.createElement("div");
-    wrap.className = "diag-canvas";
-    wrap.innerHTML = html;
-    D.attachInteractivity(wrap, toggleSelectElement);
-    body.appendChild(wrap);
-    // Add unified Export button to Explore toolbar
-    const expBtn = tb.querySelector(".dg-exp");
-    if (expBtn) {
-      expBtn.before(createExportButton(() => openImageExportModal({
+    if (renderSvg) {
+      mountDiagramCanvas(tb, body, {
+        renderSvg,
         title: `Export Diagram: ${title}`,
+        expandTitle: title,
         baseName: `litept_${etype}`,
-        buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-        baseW: 700,
-        baseH: 340,
-      }), "Export diagram"));
+        exportTip: "Export diagram",
+      });
     }
   }
 
@@ -2179,7 +2297,6 @@
       <span class="param-label">A</span><select class="select param-select al-host">${hostOpts}</select>
       ${state.alloyView === "phase" ? `<span class="param-label">B</span><select class="select param-select al-sol">${solOpts}</select>` : ""}
       <div class="spacer"></div>
-      ${state.alloyView === "phase" ? `<button type="button" class="btn small al-exp">⤢</button>` : ""}
     `;
 
     tb.querySelectorAll("[data-av]").forEach((b) => b.addEventListener("click", () => { state.alloyView = b.dataset.av; renderAllPanes(); persistSettings(); }));
@@ -2195,22 +2312,13 @@
       scroll.innerHTML = D.renderAlloyTable(host, solutes);
       body.appendChild(scroll);
     } else {
-      const wrap = document.createElement("div");
-      wrap.className = "diag-canvas";
-      wrap.innerHTML = D.renderBinaryPhaseDiagram(host, sol, 580, 235);
-      D.attachInteractivity(wrap, toggleSelectElement);
-      body.appendChild(wrap);
-      const expBtn = tb.querySelector(".al-exp");
-      if (expBtn) {
-        expBtn.before(createExportButton(() => openImageExportModal({
-          title: `Export Binary Phase: ${host?.symbol || "A"}–${sol?.symbol || "B"}`,
-          baseName: `litept_${host?.symbol || "A"}_${sol?.symbol || "B"}_phase`,
-          buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-          baseW: 700,
-          baseH: 340,
-        }), "Export binary phase diagram"));
-        expBtn.addEventListener("click", () => openDiagModal(`${host?.symbol}–${sol?.symbol} Binary Phase Diagram`, D.renderBinaryPhaseDiagram(host, sol, 900, 520)));
-      }
+      mountDiagramCanvas(tb, body, {
+        renderSvg: (w, h) => D.renderBinaryPhaseDiagram(host, sol, w, h),
+        title: `Export Binary Phase: ${host?.symbol || "A"}–${sol?.symbol || "B"}`,
+        expandTitle: `${host?.symbol}–${sol?.symbol} Binary Phase Diagram`,
+        baseName: `litept_${host?.symbol || "A"}_${sol?.symbol || "B"}_phase`,
+        exportTip: "Export binary phase diagram",
+      });
     }
   }
 
@@ -2220,7 +2328,6 @@
   }
 
   function renderAll() {
-    applyTheme();
     syncControlStates(currentProp());
     renderPeriodicTable();
     renderAllPanes();
@@ -2241,10 +2348,11 @@
     const selSet = new Set(state.tableCols);
     body.innerHTML = PROPERTIES.map((p) => {
       const isAct = p.key === activeKey;
+      const pu = propUnit(p);
       return `
       <label class="col-chk-item"${isAct ? ' style="border-color:var(--accent);background:var(--accent-soft)"' : ""}>
         <input type="checkbox" value="${p.key}"${isAct || selSet.has(p.key) ? " checked" : ""}${isAct ? " disabled" : ""} />
-        <span>${esc(p.short)}${p.unit ? ` (${esc(p.unit)})` : ""}${isAct ? " <em>(Active)</em>" : ""}</span>
+        <span>${esc(p.short)}${pu ? ` (${esc(pu)})` : ""}${isAct ? " <em>(Active)</em>" : ""}</span>
       </label>
     `;
     }).join("");
@@ -2314,18 +2422,25 @@
   }
 
   // ---- Interactions & Events ----
+  let hoverRaf = 0;
+  function refreshInspectorPanes() {
+    if (state.activeTab === "inspector") renderPane(0, "inspector");
+    if (state.splitOpen && state.splitTab === "inspector") renderPane(1, "inspector");
+  }
+
   function onHoverElement(z) {
     state.hoveredZ = z;
-    if (z == null) {
-      if (state.activeTab === "inspector" || (state.splitOpen && state.splitTab === "inspector")) renderAllPanes();
-      return;
+    if (z != null) {
+      const e = BY_Z[z];
+      const prop = currentProp();
+      const res = resolveValue(e, prop);
+      const u = propUnit(prop);
+      const vstr = fmtNum(res.value, prop.decimals) + (u && res.value != null ? ` ${u}` : "") + (res.meta && res.value != null ? ` [${res.meta}]` : "");
+      setStatus(`Z=${z} ${e.symbol} (${e.name}) · ${e.category || ""} · ${prop.short}: ${vstr}${e.space_group ? ` · ${e.space_group}` : ""}`);
     }
-    const e = BY_Z[z];
-    const prop = currentProp();
-    const res = resolveValue(e, prop);
-    const vstr = fmtNum(res.value, prop.decimals) + (prop.unit && res.value != null ? ` ${prop.unit}` : "") + (res.meta && res.value != null ? ` [${res.meta}]` : "");
-    setStatus(`Z=${z} ${e.symbol} (${e.name}) · ${e.category || ""} · ${prop.short}: ${vstr}${e.space_group ? ` · ${e.space_group}` : ""}`);
-    if (state.activeTab === "inspector" || (state.splitOpen && state.splitTab === "inspector")) renderAllPanes();
+    if (state.activeTab === "inspector" || (state.splitOpen && state.splitTab === "inspector")) {
+      if (!hoverRaf) hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; refreshInspectorPanes(); });
+    }
   }
 
   function toggleSelectElement(z) {
@@ -2341,45 +2456,77 @@
     persistSettings();
   }
 
+  function removeSelectedElement(z) {
+    const idx = state.selectedZs.indexOf(z);
+    if (idx < 0) return;
+    state.selectedZs.splice(idx, 1);
+    renderAll();
+    persistSettings();
+  }
+
   function buildCsv() {
     const prop = currentProp();
     const colKeys = [prop.key, ...state.tableCols.filter((k) => PROP_BY_KEY[k] && k !== prop.key)];
-    const cols = ["z", "symbol", "name", "category"];
-    for (const k of colKeys) {
-      const p = PROP_BY_KEY[k];
-      if (!p) continue;
-      if (p.param_kind === "variant" && p.params?.length) {
-        const vkey = getPropParams(p)[p.params[0].id];
-        if (!cols.includes(vkey)) cols.push(vkey);
-      } else if (!cols.includes(k)) cols.push(k);
-    }
+    const cols = [
+      { header: "z", get: (e) => e.z },
+      { header: "symbol", get: (e) => e.symbol },
+      { header: "name", get: (e) => e.name },
+      { header: "category", get: (e) => e.category },
+      ...colKeys.map((k) => {
+        const p = PROP_BY_KEY[k];
+        const pu = propUnit(p);
+        return { header: pu ? `${p.short} (${pu})` : p.short, get: (e) => resolveValue(e, p).value };
+      }),
+    ];
     const csvEsc = (v) => (v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
-    const lines = [cols.join(",")];
+    const lines = [cols.map((c) => csvEsc(c.header)).join(",")];
     for (const z of [...state.selectedZs].sort((a, b) => a - b)) {
       const e = BY_Z[z];
-      lines.push(cols.map((c) => csvEsc(e[c])).join(","));
+      lines.push(cols.map((c) => csvEsc(c.get(e))).join(","));
     }
     return lines.join("\n") + "\n";
   }
 
-  // Draggable Dock Splitter
+  function jumpToProperty(propKey) {
+    state.property = propKey;
+    populatePropertySelect();
+    applyPropertyDefaults(currentProp());
+    renderAll();
+    persistSettings();
+  }
+
+  // Draggable Dock & Split-Pane Splitters
   const splitter = $("dock-splitter");
-  let dragging = false;
-  splitter.addEventListener("mousedown", (ev) => { dragging = true; splitter.classList.add("dragging"); ev.preventDefault(); });
+  const paneSplitter = $("pane-splitter");
+  let dragSplitter = null; // "dock" | "pane" | null
+  splitter.addEventListener("mousedown", (ev) => { dragSplitter = "dock"; splitter.classList.add("dragging"); ev.preventDefault(); });
+  paneSplitter.addEventListener("mousedown", (ev) => { dragSplitter = "pane"; paneSplitter.classList.add("dragging"); ev.preventDefault(); });
+  paneSplitter.addEventListener("dblclick", () => { state.splitRatio = 0.5; syncLayout(); persistSettings(); });
   document.addEventListener("mousemove", (ev) => {
-    if (!dragging) return;
-    const wsRect = $("workspace").getBoundingClientRect();
-    if (state.dockPosition === "bottom") {
-      state.panelSize = Math.max(180, Math.min(wsRect.height - 220, Math.round(wsRect.bottom - ev.clientY)));
+    if (!dragSplitter) return;
+    if (dragSplitter === "dock") {
+      const wsRect = $("workspace").getBoundingClientRect();
+      if (state.dockPosition === "bottom") {
+        state.panelSize = Math.max(180, Math.min(wsRect.height - 220, Math.round(wsRect.bottom - ev.clientY)));
+      } else {
+        state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(wsRect.right - ev.clientX)));
+      }
+      $("panel-area").style.flexBasis = `${state.panelSize}px`;
     } else {
-      state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(wsRect.right - ev.clientX)));
+      const pr = $("panel-area").getBoundingClientRect();
+      const raw = state.dockPosition === "bottom"
+        ? (ev.clientX - pr.left) / (pr.width || 1)
+        : (ev.clientY - pr.top) / (pr.height || 1);
+      state.splitRatio = Math.max(0.2, Math.min(0.8, Math.round(raw * 1000) / 1000));
+      $("pane-0").style.flex = `${state.splitRatio} 1 0`;
+      $("pane-1").style.flex = `${1 - state.splitRatio} 1 0`;
     }
-    $("panel-area").style.flexBasis = `${state.panelSize}px`;
   });
   document.addEventListener("mouseup", () => {
-    if (!dragging) return;
-    dragging = false;
+    if (!dragSplitter) return;
+    dragSplitter = null;
     splitter.classList.remove("dragging");
+    paneSplitter.classList.remove("dragging");
     persistSettings();
   });
 
@@ -2387,6 +2534,7 @@
     state.logScale = Boolean(p.default_log);
     $("log-chk").checked = state.logScale;
     state.colorMin = state.colorMax = "";
+    state.plotAxes = defaultPlotAxes();
     if ($("color-min")) $("color-min").value = "";
     if ($("color-max")) $("color-max").value = "";
     state.fltValMin = state.fltValMax = state.fltValCat = "";
@@ -2405,14 +2553,6 @@
   }
 
   // Top Controls Wiring
-  $("cat-select").addEventListener("change", () => {
-    state.category = $("cat-select").value;
-    populatePropertySelect();
-    applyPropertyDefaults(currentProp());
-    renderAll();
-    persistSettings();
-  });
-
   $("prop-select").addEventListener("change", () => {
     state.property = $("prop-select").value;
     applyPropertyDefaults(currentProp());
@@ -2424,34 +2564,8 @@
   $("reverse-cmap-chk").addEventListener("change", () => { state.reverseCmap = $("reverse-cmap-chk").checked; renderAll(); persistSettings(); });
   $("log-chk").addEventListener("change", () => { state.logScale = $("log-chk").checked; renderAll(); persistSettings(); });
 
-  const wireColorRangeInput = (el, stateKey, getBase) => {
-    let prevRaw = "";
-    el.addEventListener("focus", () => { prevRaw = el.value; });
-    el.addEventListener("keydown", (ev) => {
-      if ((ev.key === "ArrowUp" || ev.key === "ArrowDown") && el.value.trim() === "") {
-        ev.preventDefault();
-        const next = ev.key === "ArrowUp" ? getBase() + autoColorMeta.step : getBase() - autoColorMeta.step;
-        el.value = String(Number(next.toPrecision(4)));
-        prevRaw = el.value;
-        state[stateKey] = el.value;
-        renderAll();
-      }
-    });
-    el.addEventListener("input", () => {
-      const v = el.value.trim();
-      if (prevRaw === "" && v !== "") {
-        const n = Number(v), s = autoColorMeta.step;
-        if (Math.abs(n - s) < 1e-12 || Math.abs(n + s) < 1e-12) {
-          el.value = String(Number((getBase() + (n > 0 ? s : -s)).toPrecision(4)));
-        }
-      }
-      prevRaw = el.value.trim();
-      state[stateKey] = prevRaw;
-      renderAll();
-    });
-  };
-  wireColorRangeInput($("color-min"), "colorMin", () => autoColorMeta.vmin);
-  wireColorRangeInput($("color-max"), "colorMax", () => autoColorMeta.vmax);
+  wireSmartNumberInput($("color-min"), "colorMin", () => autoColorMeta.vmin, () => autoColorMeta.step, renderAll);
+  wireSmartNumberInput($("color-max"), "colorMax", () => autoColorMeta.vmax, () => autoColorMeta.step, renderAll);
   $("color-range-reset-btn").addEventListener("click", () => {
     state.colorMin = state.colorMax = "";
     $("color-min").value = ""; $("color-max").value = "";
@@ -2459,6 +2573,22 @@
   });
 
   $("theme-select").addEventListener("change", () => { state.themeMode = $("theme-select").value; applyTheme(); persistSettings(); });
+  document.querySelectorAll("#temp-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.tempUnit = b.dataset.tunit === "C" ? "C" : "K";
+    if (currentProp().unit === "K") {
+      state.colorMin = state.colorMax = "";
+      state.fltValMin = state.fltValMax = "";
+      if ($("color-min")) $("color-min").value = "";
+      if ($("color-max")) $("color-max").value = "";
+      if ($("flt-val-min")) $("flt-val-min").value = "";
+      if ($("flt-val-max")) $("flt-val-max").value = "";
+      state.plotAxes = defaultPlotAxes();
+    }
+    populatePropertySelect();
+    updateValueFilterUI();
+    renderAll();
+    persistSettings();
+  }));
 
   $("use-color-chk").addEventListener("change", () => { state.useColor = $("use-color-chk").checked; renderAll(); persistSettings(); });
   $("use-size-chk").addEventListener("change", () => { state.useSize = $("use-size-chk").checked; renderAll(); persistSettings(); });
@@ -2480,9 +2610,22 @@
     setStatus(`Selected all ${state.selectedZs.length} elements with available ${prop.short} data.`);
   });
 
+  $("invert-btn").addEventListener("click", () => {
+    const prop = currentProp();
+    if (SINGLE_SELECT_PROPS.has(prop.key)) return;
+    const cur = new Set(state.selectedZs);
+    state.selectedZs = ELEMENTS.filter((e) => {
+      const v = resolveValue(e, prop).value;
+      return v != null && v !== "" && !cur.has(e.z);
+    }).map((e) => e.z);
+    if (state.selectedZs.length) state.inspectedZ = state.selectedZs[0];
+    renderAll();
+    persistSettings();
+    setStatus(`Inverted selection (${state.selectedZs.length} elements).`);
+  });
+
   $("clear-btn").addEventListener("click", () => {
     state.selectedZs = [];
-    state.scopeMode = "bulk";
     state.fltPeriod = state.fltGroup = state.fltBlock = state.fltSeries = "";
     state.fltValMin = state.fltValMax = state.fltValCat = "";
     if ($("flt-val-min")) $("flt-val-min").value = "";
@@ -2524,18 +2667,167 @@
   }
 
   document.addEventListener("keydown", (ev) => {
+    const tag = document.activeElement?.tagName;
+    const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
     if (ev.ctrlKey && ev.key === "0") {
       ev.preventDefault();
       applyPanelZoom(lastHoveredPanel, 1.0);
+    } else if ((ev.ctrlKey && (ev.key === "k" || ev.key === "f")) || (!inField && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key === "/")) {
+      ev.preventDefault();
+      const s = $("search-input");
+      s?.focus();
+      s?.select();
+    } else if (!inField && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+      ev.preventDefault();
+      const step = ev.key === "ArrowRight" ? 1 : -1;
+      const nextZ = ((state.inspectedZ - 1 + step + ELEMENTS.length) % ELEMENTS.length) + 1;
+      if (BY_Z[nextZ]) {
+        state.inspectedZ = nextZ;
+        onHoverElement(nextZ);
+        state.hoveredZ = null;
+        renderAllPanes();
+        persistSettings();
+      }
     }
   });
-  $("search-input").addEventListener("keydown", (ev) => {
-    if (ev.key !== "Enter") return;
-    const q = ev.target.value.trim().toLowerCase();
-    if (!q) return;
-    const m = /^\d+$/.test(q) ? BY_Z[Number(q)] : (ELEMENTS.find((e) => e.symbol.toLowerCase() === q || e.name.toLowerCase() === q) || ELEMENTS.find((e) => e.name.toLowerCase().startsWith(q)));
-    if (m) { toggleSelectElement(m.z); ev.target.value = ""; }
-    else setStatus(`No element matching "${q}"`);
+  // ---- Live Omnibox Search (Elements, Properties, Series, Blocks, Periods/Rows, Groups) ----
+  const searchInput = $("search-input");
+  const searchPop = $("search-results");
+  let searchHits = [];
+  let searchIdx = 0;
+
+  // Build structural search index dynamically from dataset (zero hardcoding)
+  const STRUCT_SEARCH_INDEX = (() => {
+    const entries = [];
+    const bySeries = new Map(), byBlock = new Map(), byPeriod = new Map(), byGroup = new Map();
+    for (const e of ELEMENTS) {
+      if (e.category) (bySeries.get(e.category) || bySeries.set(e.category, []).get(e.category)).push(e.z);
+      if (e.block) (byBlock.get(e.block) || byBlock.set(e.block, []).get(e.block)).push(e.z);
+      if (e.period) (byPeriod.get(e.period) || byPeriod.set(e.period, []).get(e.period)).push(e.z);
+      if (e.group_id) (byGroup.get(e.group_id) || byGroup.set(e.group_id, []).get(e.group_id)).push(e.z);
+    }
+    for (const [name, zs] of [...bySeries.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      entries.push({ kind: "set", zs, label: `${name} (${zs.length})`, tag: "Series", terms: [name.toLowerCase()] });
+    }
+    for (const [blk, zs] of [...byBlock.entries()].sort((a, b) => a[0].localeCompare(b[0]))) {
+      entries.push({ kind: "set", zs, label: `${blk}-block (${zs.length})`, tag: "Block", terms: [`${blk}-block`, `${blk} block`, `block ${blk}`] });
+    }
+    for (const [per, zs] of [...byPeriod.entries()].sort((a, b) => a[0] - b[0])) {
+      entries.push({ kind: "set", zs, label: `Period ${per} / Row ${per} (${zs.length})`, tag: "Period", terms: [`period ${per}`, `row ${per}`, `p${per}`] });
+    }
+    for (const [grp, zs] of [...byGroup.entries()].sort((a, b) => a[0] - b[0])) {
+      entries.push({ kind: "set", zs, label: `Group ${grp} (${zs.length})`, tag: "Group", terms: [`group ${grp}`, `col ${grp}`, `column ${grp}`, `g${grp}`] });
+    }
+    return entries;
+  })();
+
+  function findSearchHits(raw) {
+    const q = raw.trim().toLowerCase();
+    if (!q) return [];
+    const hits = [];
+    const selSet = new Set(state.selectedZs);
+    const isNumQ = /^\d+$/.test(q);
+    if (isNumQ) {
+      const exact = BY_Z[Number(q)];
+      if (exact) hits.push({ kind: "el", z: exact.z, label: `${exact.z} ${exact.symbol} — ${exact.name}`, tag: selSet.has(exact.z) ? "Selected" : "Element" });
+    } else {
+      const elExact = [], elPrefix = [], elSub = [];
+      for (const e of ELEMENTS) {
+        const sym = e.symbol.toLowerCase(), nm = e.name.toLowerCase();
+        if (sym === q || nm === q) elExact.push(e);
+        else if (sym.startsWith(q) || nm.startsWith(q)) elPrefix.push(e);
+        else if (nm.includes(q)) elSub.push(e);
+      }
+      for (const e of [...elExact, ...elPrefix, ...elSub].slice(0, 5)) {
+        hits.push({ kind: "el", z: e.z, label: `${e.z} ${e.symbol} — ${e.name}`, tag: selSet.has(e.z) ? "Selected" : "Element" });
+      }
+    }
+
+    const stExact = [], stSub = [];
+    for (const entry of STRUCT_SEARCH_INDEX) {
+      if (entry.terms.some((t) => t === q)) stExact.push(entry);
+      else if (entry.terms.some((t) => t.includes(q)) || entry.tag.toLowerCase().startsWith(q)) stSub.push(entry);
+    }
+    for (const s of [...stExact, ...stSub].slice(0, 5)) hits.push(s);
+
+    if (!isNumQ) {
+      const pExact = [], pSub = [];
+      for (const p of PROPERTIES) {
+        const sh = p.short.toLowerCase(), lb = p.label.toLowerCase(), ky = p.key.toLowerCase();
+        if (sh === q || ky === q) pExact.push(p);
+        else if (sh.includes(q) || lb.includes(q) || ky.includes(q)) pSub.push(p);
+      }
+      for (const p of [...pExact, ...pSub].slice(0, 5)) {
+        const pu = propUnit(p);
+        hits.push({ kind: "prop", key: p.key, label: `${p.short}${pu ? ` (${pu})` : ""}`, tag: p.group });
+      }
+    }
+    return hits.slice(0, 10);
+  }
+
+  function applySearchHit(hit) {
+    if (!hit) return;
+    if (hit.kind === "el") {
+      toggleSelectElement(hit.z);
+    } else if (hit.kind === "set") {
+      if (SINGLE_SELECT_PROPS.has(currentProp().key)) {
+        state.selectedZs = [hit.zs[0]];
+      } else {
+        state.selectedZs = [...hit.zs];
+      }
+      if (state.selectedZs.length) state.inspectedZ = state.selectedZs[0];
+      renderAll();
+      persistSettings();
+      setStatus(`Selected ${state.selectedZs.length} elements (${hit.label.replace(/\s*\(\d+\)$/, "")}).`);
+    } else {
+      jumpToProperty(hit.key);
+      setStatus(`Switched property to ${PROP_BY_KEY[hit.key]?.short || hit.key}`);
+    }
+    searchInput.value = "";
+    searchHits = [];
+    searchPop.classList.add("hidden");
+  }
+
+  function renderSearchDropdown() {
+    const q = searchInput.value.trim();
+    if (!q) { searchHits = []; searchPop.classList.add("hidden"); return; }
+    searchHits = findSearchHits(q);
+    if (searchIdx >= searchHits.length) searchIdx = 0;
+    searchPop.innerHTML = searchHits.length
+      ? searchHits.map((h, i) => `<div class="sr-item${i === searchIdx ? " active" : ""}" data-si="${i}" role="option"><span class="sr-main">${esc(h.label)}</span><span class="sr-tag">${esc(h.tag)}</span></div>`).join("")
+      : `<div class="sr-empty">No match for "${esc(q)}"</div>`;
+    searchPop.querySelectorAll(".sr-item").forEach((el) => {
+      el.addEventListener("mousedown", (ev) => {
+        ev.preventDefault();
+        applySearchHit(searchHits[Number(el.dataset.si)]);
+      });
+    });
+    const w = Math.max(300, Math.round(searchInput.getBoundingClientRect().width));
+    positionFloatingPopover(searchInput, searchPop, w, false);
+  }
+
+  searchInput.addEventListener("input", () => { searchIdx = 0; renderSearchDropdown(); });
+  searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) renderSearchDropdown(); });
+  searchInput.addEventListener("click", (ev) => ev.stopPropagation());
+  searchPop.addEventListener("click", (ev) => ev.stopPropagation());
+  searchInput.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowDown" && searchHits.length) {
+      ev.preventDefault();
+      searchIdx = (searchIdx + 1) % searchHits.length;
+      renderSearchDropdown();
+    } else if (ev.key === "ArrowUp" && searchHits.length) {
+      ev.preventDefault();
+      searchIdx = (searchIdx - 1 + searchHits.length) % searchHits.length;
+      renderSearchDropdown();
+    } else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (!searchHits.length && searchInput.value.trim()) searchHits = findSearchHits(searchInput.value);
+      if (searchHits.length) applySearchHit(searchHits[searchIdx] || searchHits[0]);
+      else if (searchInput.value.trim()) setStatus(`No element or property matching "${searchInput.value.trim()}"`);
+    } else if (ev.key === "Escape") {
+      searchPop.classList.add("hidden");
+      searchInput.blur();
+    }
   });
 
   // Pane Tabs, Split & Dock Toggle
@@ -2561,7 +2853,12 @@
 
   // Popovers & Modals
   const visualPop = $("visual-popover");
-  $("visual-btn").addEventListener("click", (ev) => { ev.stopPropagation(); visualPop.classList.toggle("hidden"); });
+  $("visual-btn").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const wasHidden = visualPop.classList.contains("hidden");
+    closeAllPopovers();
+    if (wasHidden) positionFloatingPopover($("visual-btn"), visualPop, 356, true);
+  });
   visualPop.addEventListener("click", (ev) => ev.stopPropagation());
   // Standardized PT Export Button -> Unified Tabbed Export Modal
   $("pt-export-btn").addEventListener("click", () => {
@@ -2595,10 +2892,6 @@
     $("export-img-modal").classList.add("hidden");
     if (tab?.onConfirm) tab.onConfirm();
   });
-  const closeExpModal = () => $("export-img-modal").classList.add("hidden");
-  $("exp-close-btn").addEventListener("click", closeExpModal);
-  $("exp-cancel-btn").addEventListener("click", closeExpModal);
-  $("export-img-modal").addEventListener("click", (ev) => { if (ev.target === $("export-img-modal")) closeExpModal(); });
 
   // ---- Built-in Compact Themes & Colormaps Gallery (generated from tiny hex palettes!) ----
   function mixHex(h1, h2, t) {
@@ -2633,7 +2926,7 @@
   }
 
   const BUILTIN_THEMES = {
-    "Light": { builtinCss: true, dark: false, vars: { "--bg": "#F8FAFC", "--surface": "#FFFFFF", "--text": "#0F172A", "--accent": "#2563EB", "--text-muted": "#64748B" } },
+    "Light": { builtinCss: true, dark: false, vars: { "--bg": "#DFE4EC", "--surface": "#EDF0F5", "--text": "#1E293B", "--accent": "#2563EB", "--text-muted": "#526175" } },
     "Dark": { builtinCss: true, dark: true, vars: { "--bg": "#0B1220", "--surface": "#131D31", "--text": "#F1F5F9", "--accent": "#3B82F6", "--text-muted": "#94A3B8" } },
     "Nord": makeTheme(1, "#242933", "#2E3440", "#ECEFF4", "#88C0D0"),
     "Catppuccin Mocha": makeTheme(1, "#11111B", "#1E1E2E", "#CDD6F4", "#89B4FA"),
@@ -2661,14 +2954,9 @@
     "Synthwave 84": makeTheme(1, "#241B2F", "#262335", "#FFFFFF", "#FF7EDB"),
   };
 
+  const DIVERGING_DEFAULTS = new Set(["bwr", "coolwarm"]);
   const BUILTIN_CMAPS = {
-    viridis: { type: "Default", stops: COLORMAPS.viridis },
-    plasma: { type: "Default", stops: COLORMAPS.plasma },
-    cividis: { type: "Default", stops: COLORMAPS.cividis },
-    inferno: { type: "Default", stops: COLORMAPS.inferno },
-    YlGnBu: { type: "Default", stops: COLORMAPS.YlGnBu },
-    bwr: { type: "Default · Diverging", stops: COLORMAPS.bwr },
-    coolwarm: { type: "Default · Diverging", stops: COLORMAPS.coolwarm },
+    ...Object.fromEntries(DEFAULT_CMAP_KEYS.map((k) => [k, { type: DIVERGING_DEFAULTS.has(k) ? "Default · Diverging" : "Default", stops: COLORMAPS[k] }])),
     turbo: makeCmap("Perceptual", ["#30123B", "#28BCEB", "#A4FC3C", "#FB7E21", "#7A0403"]),
     magma: makeCmap("Perceptual", ["#000004", "#51127C", "#B73779", "#FC8961", "#FCFDBF"]),
     mako: makeCmap("Perceptual", ["#0B0405", "#382A54", "#357BA3", "#60CEAC", "#DEF5E5"]),
@@ -2700,7 +2988,7 @@
 
   function clearGalleryPreview() {
     let changed = false;
-    if (previewThemeObj) { previewThemeObj = null; changed = true; }
+    if (previewThemeObj) { previewThemeObj = null; applyTheme(); changed = true; }
     if (previewCmap) {
       previewCmap = null;
       if (savedCmapBeforePreview) { state.colormap = savedCmapBeforePreview; savedCmapBeforePreview = null; }
@@ -2712,135 +3000,109 @@
   function renderGalleryGrid() {
     const grid = $("gallery-grid");
     const q = $("gallery-search").value.trim().toLowerCase();
+    const isThemes = galleryTab === "themes";
+    const catalog = isThemes ? BUILTIN_THEMES : BUILTIN_CMAPS;
+    const enabledList = isThemes ? state.enabledThemes : state.enabledColormaps;
+    const entries = Object.entries(catalog).filter(([name]) => !q || name.toLowerCase().includes(q));
+    const onlyOne = enabledList.length <= 1;
 
-    if (galleryTab === "themes") {
-      const entries = Object.entries(BUILTIN_THEMES).filter(([name]) => !q || name.toLowerCase().includes(q));
-      const onlyOne = state.enabledThemes.length <= 1;
-      grid.innerHTML = entries.map(([name, tObj]) => {
-        const installed = state.enabledThemes.includes(name);
-        const isPrev = previewThemeObj === tObj;
-        const lockLast = installed && onlyOne;
-        const v = tObj.vars || {};
+    grid.innerHTML = entries.map(([name, item]) => {
+      const installed = enabledList.includes(name);
+      const lockLast = installed && onlyOne;
+      const isPrev = isThemes ? (previewThemeObj === item) : (previewCmap && previewCmap.name === name);
+      const tag = isThemes ? `${item.builtinCss ? "Default · " : ""}${item.dark ? "Dark" : "Light"}` : item.type;
+      let visualHtml = "";
+      if (isThemes) {
+        const v = item.vars || {};
         const swatches = [v["--bg"], v["--surface"], v["--text"], v["--accent"], v["--text-muted"]].filter(Boolean);
-        return `<div class="gal-card${isPrev ? " previewing" : ""}">
-          <div class="gal-head">
-            <span class="gal-title">${esc(name)}</span>
-            <span class="gal-tag">${tObj.builtinCss ? "Default · " : ""}${tObj.dark ? "Dark" : "Light"}</span>
-          </div>
-          <div class="gal-swatches">${swatches.map((c) => `<span class="gal-swatch" style="background:${c}" title="${c}"></span>`).join("")}</div>
-          <div class="gal-actions">
-            <button type="button" class="btn small gal-prev-th" data-name="${esc(name)}">${isPrev ? "Previewing" : "Preview"}</button>
-            <button type="button" class="btn small gal-dl-th" data-name="${esc(name)}"${lockLast ? ' disabled title="At least one theme must remain in your dropdown"' : ""} style="${installed ? "border-color:#10B981;color:#10B981" : ""}">${installed ? "✓ Added" : "+ Add"}</button>
-          </div>
-        </div>`;
-      }).join("") || `<div class="empty-hint">No themes matching "${esc(q)}".</div>`;
+        visualHtml = `<div class="gal-swatches">${swatches.map((c) => `<span class="gal-swatch" style="background:${c}" title="${c}"></span>`).join("")}</div>`;
+      } else {
+        const grad = item.stops.map(([t, rgb]) => `rgb(${rgb[0]},${rgb[1]},${rgb[2]}) ${(t * 100).toFixed(0)}%`).join(", ");
+        visualHtml = `<div class="gal-grad" style="background:linear-gradient(90deg, ${grad})"></div>`;
+      }
+      return `<div class="gal-card${isPrev ? " previewing" : ""}">
+        <div class="gal-head">
+          <span class="gal-title">${esc(name)}</span>
+          <span class="gal-tag">${esc(tag)}</span>
+        </div>
+        ${visualHtml}
+        <div class="gal-actions">
+          <button type="button" class="btn small gal-prev" data-name="${esc(name)}">${isPrev ? "Previewing" : "Preview"}</button>
+          <button type="button" class="btn small gal-toggle" data-name="${esc(name)}"${lockLast ? ` disabled title="At least one ${isThemes ? "theme" : "colormap"} must remain in your dropdown"` : ""} style="${installed ? "border-color:#10B981;color:#10B981" : ""}">${installed ? "✓ Added" : "+ Add"}</button>
+        </div>
+      </div>`;
+    }).join("") || `<div class="empty-hint">No ${isThemes ? "themes" : "colormaps"} matching "${esc(q)}".</div>`;
 
-      grid.querySelectorAll(".gal-prev-th").forEach((b) => b.addEventListener("click", () => {
-        const name = b.dataset.name;
+    grid.querySelectorAll(".gal-prev").forEach((b) => b.addEventListener("click", () => {
+      const name = b.dataset.name;
+      if (isThemes) {
         previewThemeObj = BUILTIN_THEMES[name];
         applyTheme();
-        $("packs-status").textContent = `Previewing theme "${name}" — click + Add to keep it in your Theme dropdown, or Close to revert.`;
-        renderGalleryGrid();
-      }));
-      grid.querySelectorAll(".gal-dl-th").forEach((b) => b.addEventListener("click", () => {
-        const name = b.dataset.name;
-        const idx = state.enabledThemes.indexOf(name);
-        if (idx >= 0) {
-          if (state.enabledThemes.length <= 1) {
-            $("packs-status").textContent = "At least one theme must remain enabled.";
-            return;
-          }
-          state.enabledThemes.splice(idx, 1);
-          delete state.customThemes[name];
-          $("packs-status").textContent = `Removed "${name}" from your Theme dropdown.`;
-        } else {
-          state.enabledThemes.push(name);
-          if (!BUILTIN_THEMES[name].builtinCss) state.customThemes[name] = BUILTIN_THEMES[name];
-          state.themeMode = themeKeyToMode(name);
-          previewThemeObj = null;
-          $("packs-status").textContent = `Added & applied "${name}"!`;
-        }
-        syncCustomPacksToControls();
-        applyTheme();
-        persistSettings();
-        renderGalleryGrid();
-      }));
-    } else {
-      const entries = Object.entries(BUILTIN_CMAPS).filter(([name]) => !q || name.toLowerCase().includes(q));
-      const onlyOne = state.enabledColormaps.length <= 1;
-      grid.innerHTML = entries.map(([name, raw]) => {
-        const stops = raw.stops;
-        const ctype = raw.type;
-        const installed = state.enabledColormaps.includes(name);
-        const lockLast = installed && onlyOne;
-        const isPrev = previewCmap && previewCmap.name === name;
-        const grad = stops.map(([t, rgb]) => `rgb(${rgb[0]},${rgb[1]},${rgb[2]}) ${(t * 100).toFixed(0)}%`).join(", ");
-        return `<div class="gal-card${isPrev ? " previewing" : ""}">
-          <div class="gal-head">
-            <span class="gal-title">${esc(name)}</span>
-            <span class="gal-tag">${esc(ctype)}</span>
-          </div>
-          <div class="gal-grad" style="background:linear-gradient(90deg, ${grad})"></div>
-          <div class="gal-actions">
-            <button type="button" class="btn small gal-prev-cm" data-name="${esc(name)}">${isPrev ? "Previewing" : "Preview"}</button>
-            <button type="button" class="btn small gal-dl-cm" data-name="${esc(name)}"${lockLast ? ' disabled title="At least one colormap must remain in your dropdown"' : ""} style="${installed ? "border-color:#10B981;color:#10B981" : ""}">${installed ? "✓ Added" : "+ Add"}</button>
-          </div>
-        </div>`;
-      }).join("") || `<div class="empty-hint">No colormaps matching "${esc(q)}".</div>`;
-
-      grid.querySelectorAll(".gal-prev-cm").forEach((b) => b.addEventListener("click", () => {
-        const name = b.dataset.name;
-        const stops = BUILTIN_CMAPS[name].stops;
+      } else {
         if (!savedCmapBeforePreview) savedCmapBeforePreview = state.colormap;
-        previewCmap = { name, stops };
+        previewCmap = { name, stops: BUILTIN_CMAPS[name].stops };
         state.colormap = name;
         renderPeriodicTable();
         renderAllPanes();
-        $("packs-status").textContent = `Previewing colormap "${name}" — click + Add to keep it in your Colormap dropdown, or Close to revert.`;
-        renderGalleryGrid();
-      }));
-      grid.querySelectorAll(".gal-dl-cm").forEach((b) => b.addEventListener("click", () => {
-        const name = b.dataset.name;
-        const stops = BUILTIN_CMAPS[name].stops;
-        const idx = state.enabledColormaps.indexOf(name);
-        if (idx >= 0) {
-          if (state.enabledColormaps.length <= 1) {
-            $("packs-status").textContent = "At least one colormap must remain enabled.";
-            return;
-          }
-          state.enabledColormaps.splice(idx, 1);
-          delete state.customColormaps[name];
-          $("packs-status").textContent = `Removed "${name}" from your Colormap dropdown.`;
+      }
+      $("packs-status").textContent = `Previewing ${isThemes ? "theme" : "colormap"} "${name}" — click + Add to keep it in your dropdown, or Close to revert.`;
+      renderGalleryGrid();
+    }));
+
+    grid.querySelectorAll(".gal-toggle").forEach((b) => b.addEventListener("click", () => {
+      const name = b.dataset.name;
+      const idx = enabledList.indexOf(name);
+      if (idx >= 0) {
+        if (enabledList.length <= 1) {
+          $("packs-status").textContent = `At least one ${isThemes ? "theme" : "colormap"} must remain enabled.`;
+          return;
+        }
+        enabledList.splice(idx, 1);
+        delete (isThemes ? state.customThemes : state.customColormaps)[name];
+        $("packs-status").textContent = `Removed "${name}" from your dropdown.`;
+      } else {
+        enabledList.push(name);
+        if (isThemes) {
+          if (!BUILTIN_THEMES[name].builtinCss) state.customThemes[name] = BUILTIN_THEMES[name];
+          state.themeMode = themeKeyToMode(name);
+          previewThemeObj = null;
         } else {
-          state.enabledColormaps.push(name);
+          const stops = BUILTIN_CMAPS[name].stops;
           if (!DEFAULT_CMAP_KEYS.includes(name)) state.customColormaps[name] = stops;
           COLORMAPS[name] = stops;
           state.colormap = name;
           previewCmap = null;
           savedCmapBeforePreview = null;
-          $("packs-status").textContent = `Added & applied "${name}"!`;
         }
-        syncCustomPacksToControls();
-        renderAll();
-        persistSettings();
-        renderGalleryGrid();
-      }));
-    }
+        $("packs-status").textContent = `Added & applied "${name}"!`;
+      }
+      syncCustomPacksToControls();
+      if (isThemes) applyTheme();
+      else renderAll();
+      persistSettings();
+      renderGalleryGrid();
+    }));
   }
 
-  const closePacksModal = () => {
-    clearGalleryPreview();
-    $("packs-modal").classList.add("hidden");
-  };
+  const boundModals = [];
+  function bindModal(modalId, closeBtnIds = [], onClose = null) {
+    const el = $(modalId);
+    const close = () => {
+      if (onClose) onClose();
+      el.classList.add("hidden");
+    };
+    closeBtnIds.forEach((id) => $(id)?.addEventListener("click", close));
+    el.addEventListener("click", (ev) => { if (ev.target === el) close(); });
+    boundModals.push(close);
+    return close;
+  }
 
   $("online-packs-btn").addEventListener("click", () => {
-    visualPop.classList.add("hidden");
+    closeAllPopovers();
     $("packs-modal").classList.remove("hidden");
     $("packs-status").textContent = `${Object.keys(BUILTIN_THEMES).length} themes & ${Object.keys(BUILTIN_CMAPS).length} scientific colormaps ready offline. Click Preview to test live, or + Add to include in your dropdowns.`;
     renderGalleryGrid();
   });
-  $("packs-close-btn").addEventListener("click", closePacksModal);
-  $("packs-modal").addEventListener("click", (ev) => { if (ev.target === $("packs-modal")) closePacksModal(); });
   $("gallery-search").addEventListener("input", renderGalleryGrid);
   document.querySelectorAll("#gallery-tab-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
     galleryTab = b.dataset.gtab;
@@ -2848,38 +3110,29 @@
     renderGalleryGrid();
   }));
 
-  document.addEventListener("click", () => {
-    visualPop.classList.add("hidden");
-    document.querySelectorAll(".plot-pop").forEach((p) => p.classList.add("hidden"));
-  });
+  document.addEventListener("click", closeAllPopovers);
 
-  $("cols-close-btn").addEventListener("click", () => $("cols-modal").classList.add("hidden"));
-  $("cols-default-btn").addEventListener("click", () => { state.tableCols = DEFAULT_TABLE_COLS.filter((k) => PROP_BY_KEY[k]); openColsModal(); renderAllPanes(); persistSettings(); });
-  $("cols-modal").addEventListener("click", (ev) => { if (ev.target === $("cols-modal")) $("cols-modal").classList.add("hidden"); });
+  bindModal("export-img-modal", ["exp-close-btn", "exp-cancel-btn"]);
+  bindModal("packs-modal", ["packs-close-btn"], clearGalleryPreview);
+  bindModal("cols-modal", ["cols-close-btn"]);
+  bindModal("diag-modal", ["close-diag-modal-btn"]);
+  bindModal("sources-modal", ["close-sources-btn"]);
 
-  $("close-diag-modal-btn").addEventListener("click", () => $("diag-modal").classList.add("hidden"));
-  $("diag-modal").addEventListener("click", (ev) => { if (ev.target === $("diag-modal")) $("diag-modal").classList.add("hidden"); });
-
-  $("sources-btn").addEventListener("click", () => { visualPop.classList.add("hidden"); renderSourcesModal(); $("sources-modal").classList.remove("hidden"); });
-  $("close-sources-btn").addEventListener("click", () => $("sources-modal").classList.add("hidden"));
-  $("sources-modal").addEventListener("click", (ev) => { if (ev.target === $("sources-modal")) $("sources-modal").classList.add("hidden"); });
+  $("cols-default-btn").addEventListener("click", () => { state.tableCols = []; openColsModal(); renderAllPanes(); persistSettings(); });
+  $("sources-btn").addEventListener("click", () => { closeAllPopovers(); renderSourcesModal(); $("sources-modal").classList.remove("hidden"); });
   $("copy-citations-btn").addEventListener("click", () => nativeCopy(REFERENCES.map((r) => `[${r.category}] ${r.citation} (${r.url})`).join("\n"), "Copied all data citations to clipboard."));
   $("request-dataset-btn").addEventListener("click", () => nativeOpenUrl("https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml"));
 
   document.addEventListener("keydown", (ev) => {
     if (ev.key === "Escape") {
-      visualPop.classList.add("hidden");
-      document.querySelectorAll(".plot-pop").forEach((p) => p.classList.add("hidden"));
-      $("sources-modal").classList.add("hidden");
-      $("diag-modal").classList.add("hidden");
-      $("cols-modal").classList.add("hidden");
-      $("export-img-modal").classList.add("hidden");
-      closePacksModal();
+      closeAllPopovers();
+      boundModals.forEach((close) => close());
     }
   });
 
   // Boot!
   if (!IS_NATIVE_SHELL) $("repo-btn")?.classList.remove("hidden");
   initControls();
+  applyTheme();
   renderAll();
 })();

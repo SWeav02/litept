@@ -16,8 +16,30 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from litept import APP_ID, APP_TITLE, __version__
-from litept.data import DATA_REFERENCES, PRESET_GROUPS, PROPERTY_SOURCE_MAP, load_element_database
-from litept.settings import load_settings, save_settings
+from litept.data import COLORMAP_STOPS, DATA_REFERENCES, PROPERTY_SOURCE_MAP, load_element_database
+from litept.settings import DEFAULT_SETTINGS, load_settings, save_settings
+
+MIN_WINDOW_SIZE = (980, 640)
+
+
+def _write_export_file(dest: str, content: str, encoding: str = "utf-8") -> None:
+    path = Path(dest)
+    if encoding == "base64":
+        path.write_bytes(base64.b64decode(content))
+    else:
+        path.write_text(content, encoding="utf-8")
+
+
+def _open_external_url(url: str) -> None:
+    if url.startswith(("https://", "http://")):
+        webbrowser.open(url)
+
+
+def _clamped_window_size(settings: Dict[str, Any]) -> tuple[int, int]:
+    return (
+        max(MIN_WINDOW_SIZE[0], int(settings.get("windowWidth", DEFAULT_SETTINGS["windowWidth"]))),
+        max(MIN_WINDOW_SIZE[1], int(settings.get("windowHeight", DEFAULT_SETTINGS["windowHeight"]))),
+    )
 
 
 def _read_web_asset(filename: str) -> str:
@@ -59,7 +81,7 @@ def build_app_html(
         "version": __version__,
         "elements": elements,
         "properties": properties,
-        "presets": PRESET_GROUPS,
+        "colormaps": COLORMAP_STOPS,
         "references": DATA_REFERENCES,
         "propertySources": PROPERTY_SOURCE_MAP,
         "settings": settings,
@@ -102,11 +124,8 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
 
     win = Gtk.Window(title=APP_TITLE)
     win.set_wmclass(APP_ID, APP_ID)
-    win.set_default_size(
-        max(1024, int(settings.get("windowWidth", 1360))),
-        max(680, int(settings.get("windowHeight", 880))),
-    )
-    win.set_size_request(980, 640)
+    win.set_default_size(*_clamped_window_size(settings))
+    win.set_size_request(*MIN_WINDOW_SIZE)
 
     icon_path = _find_icon_path()
     if icon_path:
@@ -151,15 +170,10 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             if resp == Gtk.ResponseType.OK:
                 dest = dialog.get_filename()
                 if dest:
-                    if msg.get("encoding") == "base64":
-                        Path(dest).write_bytes(base64.b64decode(str(msg.get("content", ""))))
-                    else:
-                        Path(dest).write_text(str(msg.get("content", "")), encoding="utf-8")
+                    _write_export_file(dest, str(msg.get("content", "")), str(msg.get("encoding", "utf-8")))
             dialog.destroy()
         elif action == "open_url":
-            url = str(msg.get("url", ""))
-            if url.startswith(("https://", "http://")):
-                webbrowser.open(url)
+            _open_external_url(str(msg.get("url", "")))
 
     ucm.connect("script-message-received::litept", on_js_message)
 
@@ -221,10 +235,7 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
                 return False
             dest = result[0] if isinstance(result, (list, tuple)) else result
             if dest:
-                if encoding == "base64":
-                    Path(dest).write_bytes(base64.b64decode(content))
-                else:
-                    Path(dest).write_text(content, encoding="utf-8")
+                _write_export_file(dest, content, encoding)
                 return True
             return False
 
@@ -232,16 +243,16 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
             return self.export_file(filename, content, "utf-8")
 
         def open_url(self, url: str) -> None:
-            if url.startswith(("https://", "http://")):
-                webbrowser.open(url)
+            _open_external_url(url)
 
     api = BridgeApi()
+    win_w, win_h = _clamped_window_size(settings)
     win = webview.create_window(
         APP_TITLE,
         html=html,
-        width=max(1024, int(settings.get("windowWidth", 1360))),
-        height=max(680, int(settings.get("windowHeight", 880))),
-        min_size=(980, 640),
+        width=win_w,
+        height=win_h,
+        min_size=MIN_WINDOW_SIZE,
         js_api=api,
     )
     window_holder["win"] = win

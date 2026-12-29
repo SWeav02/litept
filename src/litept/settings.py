@@ -16,14 +16,15 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "logScale": False,
     "clipLow": 0,          # Lower percentile bound (0..49)
     "clipHigh": 100,       # Upper percentile bound (51..100)
-    "scopeMode": "bulk",   # "bulk" | "subset"
+    "scopeMode": "subset", # "subset" | "bulk"
     "selectedZs": [],
     "inspectedZ": 26,
     "sortMode": "value",   # "value" | "z"
     "themeMode": "auto",   # "auto" | "light" | "dark"
     "activeTab": "inspector",  # "inspector" | "plots" | "table" | "explore"
-    "splitOpen": False,
+    "splitOpen": True,
     "splitTab": "plots",
+    "splitRatio": 0.5,
     "dockPosition": "bottom",  # "bottom" | "right"
     "panelSize": 270,
     "tableCols": None,
