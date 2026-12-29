@@ -36,7 +36,12 @@ def test_html_bundle_contains_ui_and_data() -> None:
     assert "window.__LITEPT_BOOTSTRAP__" in html
     assert "Fm-3m (225)" in html
     assert "Data Sources &amp; References" in html
-    assert "viz-mode-group" in html
+    assert "use-color-chk" in html
+    assert "use-size-chk" in html
+    assert "size-shape-select" in html
+    assert "LitePTDiagrams" in html
+    assert "dock-splitter" in html
+    assert "cols-modal" in html
 
 
 def test_native_webview_backend_available() -> None:

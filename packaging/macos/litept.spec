@@ -37,6 +37,7 @@ a = Analysis(
         (str(ROOT / "src" / "litept" / "resources" / "elements.json.gz"), "litept/resources"),
         (str(ROOT / "src" / "litept" / "web" / "index.html"), "litept/web"),
         (str(ROOT / "src" / "litept" / "web" / "style.css"), "litept/web"),
+        (str(ROOT / "src" / "litept" / "web" / "diagrams.js"), "litept/web"),
         (str(ROOT / "src" / "litept" / "web" / "app.js"), "litept/web"),
         (str(ROOT / "assets" / "litept.png"), "assets"),
     ],

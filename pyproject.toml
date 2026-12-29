@@ -48,7 +48,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "litept.resources" = ["elements.json.gz"]
-"litept.web" = ["index.html", "style.css", "app.js"]
+"litept.web" = ["index.html", "style.css", "diagrams.js", "app.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

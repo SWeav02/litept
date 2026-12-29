@@ -388,6 +388,18 @@ _LIQUIDS_STP = {"Br", "Hg"}
 _RADIOACTIVE_ZS = {43, 61} | set(range(84, 119))
 _ANION_ZS = {1, 6, 7, 8, 9, 15, 16, 17, 34, 35, 52, 53}
 
+_LOG_DEFAULT_KEYS = {
+    "abundance_crust",
+    "abundance_sea",
+    "neutron_cross_section",
+    "price_per_kg",
+    "electrical_conductivity",
+    "thermal_conductivity",
+    "c6",
+    "c6_gb",
+    "superconducting_tc",
+}
+
 _VARIANT_CONSOLIDATIONS: List[Tuple[str, str, str, str, str, str, List[Tuple[str, str]]]] = [
     (
         "electronegativity",
@@ -536,6 +548,44 @@ _VARIANT_CONSOLIDATIONS: List[Tuple[str, str, str, str, str, str, List[Tuple[str
 ]
 
 
+_POURBAIX_SYMS = {
+    "Fe", "Cu", "Zn", "Al", "Cr", "Ni", "Ti", "Au", "Pt", "Ag",
+    "Pb", "Sn", "Mg", "Co", "Mn", "W", "Mo", "Zr", "Si",
+}
+
+_NOBLE_CORE_SHELLS: Dict[str, List[int]] = {
+    "He": [2],
+    "Ne": [2, 8],
+    "Ar": [2, 8, 8],
+    "Kr": [2, 8, 18, 8],
+    "Xe": [2, 8, 18, 18, 8],
+    "Rn": [2, 8, 18, 32, 18, 8],
+}
+
+
+def _compute_electron_shells(econf: Optional[str]) -> Optional[List[int]]:
+    """Compute electrons per principal shell (n = 1..7) from ground-state configuration."""
+    if not econf:
+        return None
+    shells: Dict[int, int] = {}
+    core_m = re.match(r"\[([A-Za-z]+)\]", econf.strip())
+    if core_m and core_m.group(1) in _NOBLE_CORE_SHELLS:
+        for idx, cnt in enumerate(_NOBLE_CORE_SHELLS[core_m.group(1)], start=1):
+            shells[idx] = cnt
+    tail = re.sub(r"\[[A-Za-z]+\]\s*", "", econf).strip()
+    for token in tail.split():
+        m = re.match(r"(\d+)([spdfg])(\d*)", token)
+        if not m:
+            continue
+        n = int(m.group(1))
+        cnt = int(m.group(3)) if m.group(3) else 1
+        shells[n] = shells.get(n, 0) + cnt
+    if not shells:
+        return None
+    max_n = max(shells.keys())
+    return [shells.get(i, 0) for i in range(1, max_n + 1)]
+
+
 def _parse_valence_electrons(econf: Optional[str]) -> Optional[int]:
     """Compute valence electron count from mendeleev's ground-state configuration string."""
     if not econf:
@@ -572,16 +622,21 @@ def apply_mendeleev_tables(payload: Dict[str, Any], db_path: Optional[Path] = No
     conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     try:
-        # 1. Extra columns from elements table (econf, economics, extra EN scales)
+        # 1. Extra columns from elements table (econf, group_id, economics, extra EN scales)
         for r in conn.execute(
-            "SELECT atomic_number, electronic_configuration, price_per_kg, relative_supply_risk, "
+            "SELECT atomic_number, group_id, electronic_configuration, price_per_kg, relative_supply_risk, "
             "recycling_rate, en_mullay, en_gunnarsson_lundqvist FROM elements"
         ).fetchall():
             e = by_z.get(int(r["atomic_number"]))
             if not e:
                 continue
+            if r["group_id"] is not None:
+                e["group_id"] = int(r["group_id"])
             if r["electronic_configuration"]:
                 e["electronic_configuration"] = str(r["electronic_configuration"])
+                shells = _compute_electron_shells(e["electronic_configuration"])
+                if shells:
+                    e["electron_shells"] = shells
                 ve = _parse_valence_electrons(e["electronic_configuration"])
                 if ve is not None:
                     e["valence_electrons"] = ve
@@ -593,14 +648,14 @@ def apply_mendeleev_tables(payload: Dict[str, Any], db_path: Optional[Path] = No
                 if m:
                     e["recycling_rate"] = float(m.group(1))
 
-        # 2. Phase transitions (melting, boiling, critical, triple point)
+        # 2. Phase transitions (melting, boiling, critical, triple point T & P)
         pt_seen: Dict[int, Dict[str, Any]] = {}
         for r in conn.execute(
             "SELECT atomic_number, boiling_point, melting_point, critical_temperature, "
-            "triple_point_temperature, allotrope FROM phasetransitions"
+            "critical_pressure, triple_point_temperature, triple_point_pressure, allotrope "
+            "FROM phasetransitions"
         ).fetchall():
             z = int(r["atomic_number"])
-            # Prefer standard allotrope (allotrope IS NULL or first seen)
             if z not in pt_seen or r["allotrope"] is None:
                 pt_seen[z] = dict(r)
         for z, r in pt_seen.items():
@@ -610,6 +665,11 @@ def apply_mendeleev_tables(payload: Dict[str, Any], db_path: Optional[Path] = No
             for col in ("melting_point", "boiling_point", "critical_temperature", "triple_point_temperature"):
                 if r[col] is not None:
                     e[col] = round(float(r[col]), 2)
+            # Store pressures in bar (mendeleev stores kPa -> divide by 100)
+            if r["critical_pressure"] is not None and float(r["critical_pressure"]) > 0:
+                e["critical_pressure_bar"] = round(float(r["critical_pressure"]) / 100.0, 4)
+            if r["triple_point_pressure"] is not None and float(r["triple_point_pressure"]) > 0:
+                e["triple_point_pressure_bar"] = round(float(r["triple_point_pressure"]) / 100.0, 6)
 
         # 3. Ionization energies (1st through 6th: ion_charge 0..5)
         for r in conn.execute(
@@ -903,9 +963,10 @@ def apply_tier2_datasets(payload: Dict[str, Any]) -> Dict[str, Any]:
     elements: List[Dict[str, Any]] = payload["elements"]
     drop_keys = {
         "space_group", "crystal_system", "magnetic_ordering", "standard_phase",
-        "radioactivity", "is_radioactive", "std_reduction_potential", "mohs_hardness",
-        "poissons_ratio", "speed_of_sound", "superconducting_tc", "neutron_cross_section",
-        "abundance_crust", "abundance_sea",
+        "phase_at_temp", "pourbaix_diagram", "alloy_compatibility", "radioactivity",
+        "is_radioactive", "std_reduction_potential", "mohs_hardness",
+        "poissons_ratio", "speed_of_sound", "superconducting_tc",
+        "neutron_cross_section", "abundance_crust", "abundance_sea",
     }
     properties: List[Dict[str, Any]] = [p for p in payload["properties"] if p["key"] not in drop_keys]
 
@@ -953,6 +1014,12 @@ def apply_tier2_datasets(payload: Dict[str, Any]) -> Dict[str, Any]:
             if mech[3] is not None:
                 e["speed_of_sound"] = mech[3]
 
+        if sym in _POURBAIX_SYMS:
+            e["pourbaix_diagram"] = "Available"
+        if e.get("en_miedema") is not None and e.get("melting_point") is not None:
+            e["alloy_compatibility"] = "Miedema"
+        elif e.get("metallic_radius") is not None and e.get("melting_point") is not None:
+            e["alloy_compatibility"] = "Hume-Rothery"
         if sym in _SUPERCONDUCTING_TC:
             e["superconducting_tc"] = _SUPERCONDUCTING_TC[sym]
         if sym in _NEUTRON_XS:
@@ -965,6 +1032,30 @@ def apply_tier2_datasets(payload: Dict[str, Any]) -> Dict[str, Any]:
                 e["xray_la1"] = xr[1]
 
     properties.extend([
+        {
+            "key": "alloy_compatibility",
+            "short": "Alloy Compatibility (Binary)",
+            "unit": "",
+            "group": "Alloying",
+            "label": "[Alloying] Alloy Compatibility (Hume-Rothery / Binary Phase)",
+            "type": "categorical",
+            "signed": False,
+            "decimals": 0,
+            "default_cmap": "viridis",
+            "count": sum(1 for e in elements if e.get("alloy_compatibility")),
+        },
+        {
+            "key": "pourbaix_diagram",
+            "short": "Pourbaix Diagram (E–pH)",
+            "unit": "",
+            "group": "Electronic",
+            "label": "[Electronic] Pourbaix Diagram (E–pH, 298 K)",
+            "type": "categorical",
+            "signed": False,
+            "decimals": 0,
+            "default_cmap": "viridis",
+            "count": sum(1 for e in elements if e.get("pourbaix_diagram")),
+        },
         {
             "key": "std_reduction_potential",
             "short": "Std Reduction Potential (E°)",
@@ -1074,6 +1165,29 @@ def apply_tier2_datasets(payload: Dict[str, Any]) -> Dict[str, Any]:
             "count": mag_count,
         },
         {
+            "key": "phase_at_temp",
+            "short": "Phase at Temperature (T)",
+            "unit": "",
+            "group": "Solid-State",
+            "label": "[Solid-State] Phase at Temperature (T)",
+            "type": "categorical",
+            "signed": False,
+            "decimals": 0,
+            "default_cmap": "viridis",
+            "count": sum(1 for e in elements if e.get("melting_point") is not None or e.get("boiling_point") is not None),
+            "param_kind": "temperature",
+            "params": [
+                {
+                    "id": "temp_k",
+                    "label": "T (K)",
+                    "default": "298",
+                    "min": 0,
+                    "max": 6000,
+                    "options": [],
+                }
+            ],
+        },
+        {
             "key": "standard_phase",
             "short": "Standard Phase (STP)",
             "unit": "",
@@ -1179,18 +1293,25 @@ def apply_property_consolidations(payload: Dict[str, Any]) -> Dict[str, Any]:
     ]
     kept.extend(consolidated_props)
 
+    for p in kept:
+        if p.get("group") == "Alloying / Miedema":
+            p["group"] = "Alloying"
+            p["label"] = p["label"].replace("[Alloying / Miedema]", "[Alloying]")
+
     group_order = {
         "Radii": 0,
         "Electronic": 1,
         "Solid-State": 2,
         "Nuclear & Spectroscopy": 3,
         "Structural": 4,
-        "Alloying / Miedema": 5,
+        "Alloying": 5,
         "Abundance & Economics": 6,
         "Atomic": 7,
         "Other": 8,
     }
     kept.sort(key=lambda p: (group_order.get(p["group"], 9), p["short"].lower()))
+    for p in kept:
+        p["default_log"] = p["key"] in _LOG_DEFAULT_KEYS
     payload["properties"] = kept
     payload["schema_version"] = 4
     return payload

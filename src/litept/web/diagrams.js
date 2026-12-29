@@ -1,0 +1,1011 @@
+/* Pure-SVG Elemental Thermodynamics & Analytical Diagrams Engine for LitePT */
+window.LitePTDiagrams = (() => {
+  "use strict";
+
+  const PALETTE = ["#3B82F6", "#F59E0B", "#10B981", "#EF4444", "#A855F7", "#06B6D4"];
+  const R_GAS = 8.314462618; // J/(mol·K)
+
+  // Curated Elemental Pourbaix (E-pH) Domains at 298 K, [M^n+] = 10^-6 M (Pourbaix 1974)
+  // Each polygon: { state: "immune"|"corrode"|"passivate", label, pts: [[pH, E], ...] }
+  const POURBAIX_DB = {
+    Fe: [
+      { state: "immune", label: "Fe (immune)", pts: [[0, -2], [14, -2], [14, -1.06], [9.5, -0.78], [0, -0.62]] },
+      { state: "corrode", label: "Fe²⁺", pts: [[0, -0.62], [9.5, -0.78], [9.5, -0.1], [6.5, 0.2], [2, 0.77], [0, 0.77]] },
+      { state: "corrode", label: "Fe³⁺", pts: [[0, 0.77], [2, 0.77], [2, 2], [0, 2]] },
+      { state: "passivate", label: "Fe₂O₃ / Fe₃O₄", pts: [[2, 0.77], [6.5, 0.2], [9.5, -0.1], [9.5, -0.78], [13, -0.95], [13, 2], [2, 2]] },
+      { state: "corrode", label: "HFeO₂⁻", pts: [[13, -0.95], [14, -1.06], [14, -0.5], [13, -0.5]] },
+      { state: "passivate", label: "Fe₂O₃", pts: [[13, -0.5], [14, -0.5], [14, 2], [13, 2]] },
+    ],
+    Cu: [
+      { state: "immune", label: "Cu (immune)", pts: [[0, -2], [14, -2], [14, -0.35], [6, 0.12], [0, 0.16]] },
+      { state: "corrode", label: "Cu²⁺", pts: [[0, 0.16], [6, 0.12], [6, 2], [0, 2]] },
+      { state: "passivate", label: "Cu₂O / CuO", pts: [[6, 0.12], [12.5, -0.26], [12.5, 2], [6, 2]] },
+      { state: "corrode", label: "CuO₂²⁻", pts: [[12.5, -0.26], [14, -0.35], [14, 2], [12.5, 2]] },
+    ],
+    Zn: [
+      { state: "immune", label: "Zn (immune)", pts: [[0, -2], [14, -2], [14, -1.35], [8.5, -0.94], [0, -0.94]] },
+      { state: "corrode", label: "Zn²⁺", pts: [[0, -0.94], [8.5, -0.94], [8.5, 2], [0, 2]] },
+      { state: "passivate", label: "Zn(OH)₂ / ZnO", pts: [[8.5, -0.94], [11.5, -1.15], [11.5, 2], [8.5, 2]] },
+      { state: "corrode", label: "ZnO₂²⁻", pts: [[11.5, -1.15], [14, -1.35], [14, 2], [11.5, 2]] },
+    ],
+    Al: [
+      { state: "immune", label: "Al (immune)", pts: [[0, -2], [14, -2], [14, -2.0], [14, -1.9], [0, -1.78]] },
+      { state: "corrode", label: "Al³⁺", pts: [[0, -1.78], [4.0, -1.78], [4.0, 2], [0, 2]] },
+      { state: "passivate", label: "Al₂O₃·3H₂O", pts: [[4.0, -1.78], [8.6, -1.92], [8.6, 2], [4.0, 2]] },
+      { state: "corrode", label: "AlO₂⁻", pts: [[8.6, -1.92], [14, -2.0], [14, 2], [8.6, 2]] },
+    ],
+    Cr: [
+      { state: "immune", label: "Cr (immune)", pts: [[0, -2], [14, -2], [14, -1.45], [5.5, -0.95], [0, -0.95]] },
+      { state: "corrode", label: "Cr²⁺ / Cr³⁺", pts: [[0, -0.95], [4.5, -0.95], [4.5, 1.05], [0, 1.33]] },
+      { state: "passivate", label: "Cr₂O₃ / Cr(OH)₃", pts: [[4.5, -0.95], [12.5, -1.36], [12.5, 0.15], [4.5, 1.05]] },
+      { state: "corrode", label: "Cr₂O₇²⁻ / CrO₄²⁻", pts: [[0, 1.33], [4.5, 1.05], [12.5, 0.15], [14, 0.0], [14, 2], [0, 2]] },
+      { state: "corrode", label: "CrO₂⁻", pts: [[12.5, -1.36], [14, -1.45], [14, 0.0], [12.5, 0.15]] },
+    ],
+    Ni: [
+      { state: "immune", label: "Ni (immune)", pts: [[0, -2], [14, -2], [14, -0.75], [8.5, -0.43], [0, -0.43]] },
+      { state: "corrode", label: "Ni²⁺", pts: [[0, -0.43], [8.5, -0.43], [8.5, 1.35], [0, 1.8]] },
+      { state: "passivate", label: "Ni(OH)₂ / NiOOH", pts: [[8.5, -0.43], [14, -0.75], [14, 2], [8.5, 2], [0, 2], [0, 1.8], [8.5, 1.35]] },
+    ],
+    Ti: [
+      { state: "immune", label: "Ti (immune)", pts: [[0, -2], [14, -2], [14, -1.85], [0, -1.65]] },
+      { state: "corrode", label: "Ti²⁺ / Ti³⁺", pts: [[0, -1.65], [1.6, -1.65], [1.6, -0.3], [0, 0.1]] },
+      { state: "passivate", label: "TiO₂ (very stable)", pts: [[0, 0.1], [1.6, -0.3], [1.6, -1.65], [14, -1.85], [14, 2], [0, 2]] },
+    ],
+    Au: [
+      { state: "immune", label: "Au (immune across pH)", pts: [[0, -2], [14, -2], [14, 0.65], [0, 1.45]] },
+      { state: "passivate", label: "Au(OH)₃", pts: [[0, 1.45], [14, 0.65], [14, 2], [0, 2]] },
+    ],
+    Pt: [
+      { state: "immune", label: "Pt (immune)", pts: [[0, -2], [14, -2], [14, 0.15], [0, 0.98]] },
+      { state: "passivate", label: "PtO / PtO₂", pts: [[0, 0.98], [14, 0.15], [14, 2], [0, 2]] },
+    ],
+    Ag: [
+      { state: "immune", label: "Ag (immune)", pts: [[0, -2], [14, -2], [14, 0.34], [10.5, 0.44], [0, 0.44]] },
+      { state: "corrode", label: "Ag⁺", pts: [[0, 0.44], [10.5, 0.44], [10.5, 2], [0, 2]] },
+      { state: "passivate", label: "Ag₂O / AgO", pts: [[10.5, 0.44], [14, 0.34], [14, 2], [10.5, 2]] },
+    ],
+    Pb: [
+      { state: "immune", label: "Pb (immune)", pts: [[0, -2], [14, -2], [14, -0.62], [8, -0.30], [0, -0.30]] },
+      { state: "corrode", label: "Pb²⁺", pts: [[0, -0.30], [8, -0.30], [8, 0.85], [0, 1.45]] },
+      { state: "passivate", label: "PbO / PbO₂", pts: [[8, -0.30], [11.5, -0.48], [11.5, 0.65], [14, 0.50], [14, 2], [0, 2], [0, 1.45], [8, 0.85]] },
+      { state: "corrode", label: "HPbO₂⁻", pts: [[11.5, -0.48], [14, -0.62], [14, 0.50], [11.5, 0.65]] },
+    ],
+    Sn: [
+      { state: "immune", label: "Sn (immune)", pts: [[0, -2], [14, -2], [14, -0.95], [2, -0.31], [0, -0.31]] },
+      { state: "corrode", label: "Sn²⁺", pts: [[0, -0.31], [2, -0.31], [2, 0.15], [0, 0.15]] },
+      { state: "passivate", label: "SnO₂", pts: [[0, 0.15], [2, 0.15], [2, -0.31], [11, -0.78], [11, 2], [0, 2]] },
+      { state: "corrode", label: "SnO₃²⁻", pts: [[11, -0.78], [14, -0.95], [14, 2], [11, 2]] },
+    ],
+    Mg: [
+      { state: "immune", label: "Mg", pts: [[0, -2], [14, -2], [14, -1.95], [0, -1.95]] },
+      { state: "corrode", label: "Mg²⁺ (corrodes)", pts: [[0, -1.95], [11.2, -1.95], [11.2, 2], [0, 2]] },
+      { state: "passivate", label: "Mg(OH)₂", pts: [[11.2, -1.95], [14, -1.95], [14, 2], [11.2, 2]] },
+    ],
+    Co: [
+      { state: "immune", label: "Co (immune)", pts: [[0, -2], [14, -2], [14, -0.78], [8.8, -0.45], [0, -0.45]] },
+      { state: "corrode", label: "Co²⁺", pts: [[0, -0.45], [8.8, -0.45], [8.8, 1.15], [0, 1.75]] },
+      { state: "passivate", label: "Co(OH)₂ / Co₃O₄", pts: [[8.8, -0.45], [14, -0.78], [14, 2], [0, 2], [0, 1.75], [8.8, 1.15]] },
+    ],
+    Mn: [
+      { state: "immune", label: "Mn (immune)", pts: [[0, -2], [14, -2], [14, -1.55], [9, -1.35], [0, -1.35]] },
+      { state: "corrode", label: "Mn²⁺", pts: [[0, -1.35], [9, -1.35], [9, 0.25], [0, 1.25]] },
+      { state: "passivate", label: "Mn(OH)₂ / MnO₂", pts: [[9, -1.35], [14, -1.55], [14, 0.55], [0, 1.55], [0, 1.25], [9, 0.25]] },
+      { state: "corrode", label: "MnO₄⁻", pts: [[0, 1.55], [14, 0.55], [14, 2], [0, 2]] },
+    ],
+    W: [
+      { state: "immune", label: "W (immune)", pts: [[0, -2], [14, -2], [14, -1.05], [0, -0.12]] },
+      { state: "passivate", label: "WO₃", pts: [[0, -0.12], [4.5, -0.38], [4.5, 2], [0, 2]] },
+      { state: "corrode", label: "WO₄²⁻", pts: [[4.5, -0.38], [14, -1.05], [14, 2], [4.5, 2]] },
+    ],
+    Mo: [
+      { state: "immune", label: "Mo (immune)", pts: [[0, -2], [14, -2], [14, -1.05], [0, -0.20]] },
+      { state: "passivate", label: "MoO₂ / MoO₃", pts: [[0, -0.20], [5.0, -0.45], [5.0, 2], [0, 2]] },
+      { state: "corrode", label: "MoO₄²⁻", pts: [[5.0, -0.45], [14, -1.05], [14, 2], [5.0, 2]] },
+    ],
+    Zr: [
+      { state: "immune", label: "Zr", pts: [[0, -2], [14, -2], [14, -1.90], [0, -1.55]] },
+      { state: "passivate", label: "ZrO₂ (passive)", pts: [[0, -1.55], [14, -1.90], [14, 2], [0, 2]] },
+    ],
+    Si: [
+      { state: "immune", label: "Si", pts: [[0, -2], [14, -2], [14, -1.75], [0, -0.90]] },
+      { state: "passivate", label: "SiO₂", pts: [[0, -0.90], [11.5, -1.60], [11.5, 2], [0, 2]] },
+      { state: "corrode", label: "HSiO₃⁻ / SiO₃²⁻", pts: [[11.5, -1.60], [14, -1.75], [14, 2], [11.5, 2]] },
+    ],
+  };
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+  }
+
+  function svgFrame(w, h, ml, mr, mt, mb, xLabel, yLabel, inner, meta = null) {
+    const metaAttr = meta ? ` data-plot-meta='${esc(JSON.stringify({ w, h, ml, mr, mt, mb, ...meta }))}'` : "";
+    return `<svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet"${metaAttr}>
+      <rect x="${ml}" y="${mt}" width="${w - ml - mr}" height="${h - mt - mb}" fill="var(--surface-alt)" stroke="var(--border-strong)" stroke-width="1"/>
+      ${inner}
+      <g class="diag-xhair" pointer-events="none"></g>
+      <text x="${ml + (w - ml - mr) / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">${esc(xLabel)}</text>
+      <text x="14" y="${mt + (h - mt - mb) / 2}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600" transform="rotate(-90 14 ${mt + (h - mt - mb) / 2})">${esc(yLabel)}</text>
+    </svg>`;
+  }
+
+  function ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, fmtX, fmtY, showGrid = true) {
+    let out = "";
+    for (let i = 0; i <= 4; i++) {
+      const f = i / 4;
+      const x = ml + f * pw;
+      const y = mt + ph - f * ph;
+      if (showGrid) {
+        out += `<line x1="${x}" y1="${mt}" x2="${x}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+        out += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      }
+      out += `<text x="${x}" y="${mt + ph + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="10">${esc(fmtX(xMin + f * (xMax - xMin)))}</text>`;
+      out += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="10">${esc(fmtY(yMin + f * (yMax - yMin)))}</text>`;
+    }
+    return out;
+  }
+
+  // ---- 1. P-T Phase Diagram (Multi-Element Overlay) ----
+  function renderPTPhase(elems, w = 560, h = 250) {
+    const pool = elems.filter((e) => e.boiling_point && (e.melting_point || e.triple_point_temperature)).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements with melting &amp; boiling points (e.g. Fe, Cu, Hg, H, N) to plot P–T phase boundaries.</div>`;
+    }
+    const ml = 54, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const tMax = Math.max(...pool.map((e) => e.critical_temperature || e.boiling_point * 1.45)) * 1.06;
+    const tMin = 0;
+    const lpMin = -6, lpMax = 4; // log10(P / bar)
+    const sx = (t) => ml + ((t - tMin) / (tMax - tMin)) * pw;
+    const sy = (lp) => mt + ph - ((Math.max(lpMin, Math.min(lpMax, lp)) - lpMin) / (lpMax - lpMin)) * ph;
+
+    let inner = ticksHtml(ml, mt, pw, ph, tMin, tMax, lpMin, lpMax, (v) => `${Math.round(v)}`, (v) => `10^${Math.round(v)}`);
+    // 1 atm reference line
+    const y1atm = sy(Math.log10(1.01325));
+    inner += `<line x1="${ml}" y1="${y1atm}" x2="${ml + pw}" y2="${y1atm}" stroke="var(--text-muted)" stroke-dasharray="4,4" stroke-width="1"/>`;
+    inner += `<text x="${ml + pw - 4}" y="${y1atm - 4}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">1 atm</text>`;
+
+    const legend = [];
+    const ANOMALOUS = new Set(["Bi", "Ga", "Ge", "Si", "Sb"]);
+
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const tb = e.boiling_point;
+      const tm = e.triple_point_temperature || e.melting_point;
+      const dhv = (e.evaporation_heat || (0.088 * tb)) * 1000; // Trouton fallback J/mol
+      const tc = e.critical_temperature || tb * 1.45;
+      const lpc = e.critical_pressure_bar ? Math.log10(e.critical_pressure_bar) : Math.min(3.5, Math.log10(1.01325) + (dhv / (R_GAS * 2.302585)) * (1 / tb - 1 / tc));
+      const lpt = e.triple_point_pressure_bar ? Math.log10(e.triple_point_pressure_bar) : Math.max(lpMin, Math.log10(1.01325) + (dhv / (R_GAS * 2.302585)) * (1 / tb - 1 / Math.max(tm, 1)));
+
+      // Liquid-Vapor curve (Clausius-Clapeyron from Tm/Ttp to Tc)
+      const lvPts = [];
+      for (let i = 0; i <= 24; i++) {
+        const t = tm + (i / 24) * (tc - tm);
+        const lp = Math.log10(1.01325) + (dhv / (R_GAS * 2.302585)) * (1 / tb - 1 / t);
+        if (lp >= lpMin && lp <= lpMax) lvPts.push(`${sx(t).toFixed(1)},${sy(lp).toFixed(1)}`);
+      }
+      if (lvPts.length > 1) {
+        inner += `<polyline points="${lvPts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      }
+      // Solid-Liquid curve from triple point upward
+      const slDt = ANOMALOUS.has(e.symbol) ? -Math.max(15, tm * 0.03) : Math.max(15, tm * 0.04);
+      inner += `<line x1="${sx(tm).toFixed(1)}" y1="${sy(lpt).toFixed(1)}" x2="${sx(Math.max(0, tm + slDt)).toFixed(1)}" y2="${sy(lpMax).toFixed(1)}" stroke="${col}" stroke-width="1.8" stroke-dasharray="3,2"/>`;
+      // Solid-Vapor sublimation curve below triple point
+      const svT0 = Math.max(1, tm * 0.65);
+      const svLp0 = Math.max(lpMin, lpt - 2.2);
+      inner += `<line x1="${sx(svT0).toFixed(1)}" y1="${sy(svLp0).toFixed(1)}" x2="${sx(tm).toFixed(1)}" y2="${sy(lpt).toFixed(1)}" stroke="${col}" stroke-width="1.5" opacity="0.7"/>`;
+
+      // Markers: Triple point (circle), Normal boiling (diamond), Critical point (square)
+      inner += `<circle cx="${sx(tm).toFixed(1)}" cy="${sy(lpt).toFixed(1)}" r="3.5" fill="${col}" stroke="#fff" stroke-width="0.8"><title>${e.symbol} Triple/Melt: ${tm} K</title></circle>`;
+      inner += `<circle cx="${sx(tb).toFixed(1)}" cy="${y1atm.toFixed(1)}" r="3.2" fill="var(--surface)" stroke="${col}" stroke-width="1.8"><title>${e.symbol} Boiling (1 atm): ${tb} K</title></circle>`;
+      inner += `<rect x="${(sx(tc) - 3).toFixed(1)}" y="${(sy(lpc) - 3).toFixed(1)}" width="6" height="6" fill="${col}" stroke="#fff" stroke-width="0.8"><title>${e.symbol} Critical: ${Math.round(tc)} K</title></rect>`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol} (Tm ${Math.round(tm)}K, Tb ${Math.round(tb)}K)</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "Temperature (K)", "log₁₀ P (bar)", inner, { xMin: tMin, xMax: tMax, yMin: lpMin, yMax: lpMax, xUnit: "K", yLog: true, yUnit: "bar" })}`;
+  }
+
+  // ---- 2. Elemental Pourbaix Diagram (E vs pH at 298 K) ----
+  function renderPourbaix(elem, w = 560, h = 250) {
+    const domains = POURBAIX_DB[elem?.symbol];
+    if (!domains) {
+      const avail = Object.keys(POURBAIX_DB).join(", ");
+      return `<div class="empty-hint">Pourbaix E–pH data is available for: <strong>${avail}</strong>.<br/>Click one of those elements on the periodic table to view its aqueous stability diagram.</div>`;
+    }
+    const ml = 50, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const sx = (pH) => ml + (pH / 14) * pw;
+    const sy = (E) => mt + ph - ((E + 2) / 4) * ph;
+
+    const fillMap = {
+      immune: "rgba(59, 130, 246, 0.24)",
+      corrode: "rgba(239, 68, 68, 0.22)",
+      passivate: "rgba(16, 185, 129, 0.24)",
+    };
+    const strokeMap = {
+      immune: "#3B82F6",
+      corrode: "#EF4444",
+      passivate: "#10B981",
+    };
+
+    let inner = "";
+    for (const d of domains) {
+      const pts = d.pts.map(([p, e]) => `${sx(p).toFixed(1)},${sy(e).toFixed(1)}`).join(" ");
+      inner += `<polygon points="${pts}" fill="${fillMap[d.state]}" stroke="${strokeMap[d.state]}" stroke-width="1.2"/>`;
+      // Centroid for label
+      const cx = d.pts.reduce((a, b) => a + b[0], 0) / d.pts.length;
+      const cy = d.pts.reduce((a, b) => a + b[1], 0) / d.pts.length;
+      inner += `<text x="${sx(cx).toFixed(1)}" y="${sy(cy).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">${esc(d.label)}</text>`;
+    }
+
+    inner += ticksHtml(ml, mt, pw, ph, 0, 14, -2, 2, (v) => v.toFixed(0), (v) => `${v.toFixed(1)}V`);
+
+    // Water stability window (OER & HER dashed lines)
+    inner += `<line x1="${sx(0)}" y1="${sy(1.23)}" x2="${sx(14)}" y2="${sy(1.23 - 0.0591 * 14)}" stroke="#06B6D4" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    inner += `<line x1="${sx(0)}" y1="${sy(0)}" x2="${sx(14)}" y2="${sy(-0.0591 * 14)}" stroke="#06B6D4" stroke-width="1.5" stroke-dasharray="5,4"/>`;
+    inner += `<text x="${sx(1.2)}" y="${sy(1.26)}" fill="#06B6D4" font-size="9" font-weight="600">O₂/H₂O</text>`;
+    inner += `<text x="${sx(1.2)}" y="${sy(-0.18)}" fill="#06B6D4" font-size="9" font-weight="600">H⁺/H₂</text>`;
+
+    const legend = `
+      <span class="diag-leg-item"><strong>${elem.symbol}–H₂O (298 K, 10⁻⁶ M)</strong></span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#3B82F6"></span>Immunity</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#10B981"></span>Passivation</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#EF4444"></span>Corrosion</span>
+    `;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "pH", "Potential E (V vs SHE)", inner, { xMin: 0, xMax: 14, yMin: -2, yMax: 2, xName: "pH", yName: "E", yUnit: "V" })}`;
+  }
+
+  // ---- 3. Enhanced Interactive Property vs. Property Scatter Plot ----
+  function renderScatter(allElems, selectedSet, propX, propY, resolveVal, opts = {}, w = 560, h = 250) {
+    const {
+      logX = false,
+      logY = false,
+      colorMode = "family",
+      labelMode = "selected",
+      fitMode = "linear",
+      showGrid = true,
+      showIdentity = false,
+      showCrosshair = true,
+      scope = "selected",
+      pointRadius = 3.8,
+      pointOpacity = 0.82,
+      getColor = null,
+    } = opts;
+    const pool = (scope === "selected" && selectedSet.size > 0)
+      ? allElems.filter((e) => selectedSet.has(e.z))
+      : allElems;
+    const pts = [];
+    for (const e of pool) {
+      const vx = resolveVal(e, propX).value;
+      const vy = resolveVal(e, propY).value;
+      if (vx == null || vy == null) continue;
+      const nx = Number(vx), ny = Number(vy);
+      if (Number.isNaN(nx) || Number.isNaN(ny)) continue;
+      if ((logX && nx <= 0) || (logY && ny <= 0)) continue;
+      const col = getColor ? getColor(e, colorMode) : "#3B82F6";
+      pts.push({ e, x: logX ? Math.log10(nx) : nx, y: logY ? Math.log10(ny) : ny, rx: nx, ry: ny, sel: selectedSet.has(e.z), col });
+    }
+    if (pts.length < 2) {
+      return `<div class="empty-hint">${scope === "selected" ? "Select at least 2 elements with overlapping data (or switch Scope to All Elements)." : "Not enough overlapping numeric data for these two properties."}</div>`;
+    }
+    const ml = 64, mr = 20, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    let xMin = Math.min(...pts.map((p) => p.x)), xMax = Math.max(...pts.map((p) => p.x));
+    let yMin = Math.min(...pts.map((p) => p.y)), yMax = Math.max(...pts.map((p) => p.y));
+    if (xMin === xMax) { xMin -= 1; xMax += 1; }
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+    const padX = (xMax - xMin) * 0.06, padY = (yMax - yMin) * 0.09;
+    xMin -= padX; xMax += padX; yMin -= padY; yMax += padY;
+
+    const sx = (x) => ml + ((x - xMin) / (xMax - xMin)) * pw;
+    const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+    const n = pts.length;
+    const mx = pts.reduce((a, p) => a + p.x, 0) / n;
+    const my = pts.reduce((a, p) => a + p.y, 0) / n;
+    let sxy = 0, sxx = 0, syy = 0;
+    for (const p of pts) { sxy += (p.x - mx) * (p.y - my); sxx += (p.x - mx) ** 2; syy += (p.y - my) ** 2; }
+    const r = sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0;
+    let r2 = r * r;
+    const slope = sxx > 0 ? sxy / sxx : 0;
+    const intercept = my - slope * mx;
+
+    const fmtAxis = (v, isLog) => {
+      const val = isLog ? Math.pow(10, v) : v;
+      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
+      return Number(val.toPrecision(3)).toString();
+    };
+
+    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => fmtAxis(v, logX), (v) => fmtAxis(v, logY), showGrid);
+
+    if (showIdentity) {
+      const lo = Math.max(xMin, yMin), hi = Math.min(xMax, yMax);
+      if (hi > lo) {
+        inner += `<line x1="${sx(lo).toFixed(1)}" y1="${sy(lo).toFixed(1)}" x2="${sx(hi).toFixed(1)}" y2="${sy(hi).toFixed(1)}" stroke="var(--text-muted)" stroke-width="1.2" stroke-dasharray="3,4" opacity="0.7"/>`;
+      }
+    }
+
+    let eq = "";
+    if (fitMode === "linear" && n >= 2) {
+      const ly0 = Math.max(yMin, Math.min(yMax, slope * xMin + intercept));
+      const ly1 = Math.max(yMin, Math.min(yMax, slope * xMax + intercept));
+      inner += `<line x1="${sx(xMin).toFixed(1)}" y1="${sy(ly0).toFixed(1)}" x2="${sx(xMax).toFixed(1)}" y2="${sy(ly1).toFixed(1)}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.85"/>`;
+      eq = `<span class="diag-leg-item">y = ${slope.toFixed(2)}x ${intercept >= 0 ? "+" : "−"} ${Math.abs(intercept).toFixed(2)}</span>`;
+    } else if (fitMode === "quad" && n >= 4) {
+      // Quadratic fit y = a*u^2 + b*u + c in centered u = x - mx for numerical stability
+      let s0 = n, s1 = 0, s2 = 0, s3 = 0, s4 = 0, t0 = 0, t1 = 0, t2 = 0;
+      for (const p of pts) {
+        const u = p.x - mx, u2 = u * u;
+        s1 += u; s2 += u2; s3 += u2 * u; s4 += u2 * u2;
+        t0 += p.y; t1 += u * p.y; t2 += u2 * p.y;
+      }
+      const det = s0 * (s2 * s4 - s3 * s3) - s1 * (s1 * s4 - s2 * s3) + s2 * (s1 * s3 - s2 * s2);
+      if (Math.abs(det) > 1e-12) {
+        const c = (t0 * (s2 * s4 - s3 * s3) - s1 * (t1 * s4 - t2 * s3) + s2 * (t1 * s3 - t2 * s2)) / det;
+        const b = (s0 * (t1 * s4 - t2 * s3) - t0 * (s1 * s4 - s2 * s3) + s2 * (s1 * t2 - s2 * t1)) / det;
+        const a = (s0 * (s2 * t2 - s3 * t1) - s1 * (s1 * t2 - s2 * t1) + t0 * (s1 * s3 - s2 * s2)) / det;
+        const qPts = [];
+        for (let i = 0; i <= 40; i++) {
+          const xv = xMin + (i / 40) * (xMax - xMin);
+          const u = xv - mx;
+          const yv = a * u * u + b * u + c;
+          if (yv >= yMin && yv <= yMax) qPts.push(`${sx(xv).toFixed(1)},${sy(yv).toFixed(1)}`);
+        }
+        if (qPts.length > 1) {
+          inner += `<polyline points="${qPts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="5,3" opacity="0.88"/>`;
+          const ssRes = pts.reduce((acc, p) => { const u = p.x - mx; return acc + (p.y - (a * u * u + b * u + c)) ** 2; }, 0);
+          r2 = syy > 0 ? Math.max(0, 1 - ssRes / syy) : 0;
+          eq = `<span class="diag-leg-item">Quadratic fit</span>`;
+        }
+      }
+    }
+
+    const rBase = Math.max(2.0, Math.min(7, Number(pointRadius) || 3.8));
+    const op = Math.max(0.25, Math.min(1, Number(pointOpacity) || 0.82));
+
+    // Identify extremes if labelMode === "extremes"
+    const extremeZs = new Set();
+    if (labelMode === "extremes" && pts.length >= 4) {
+      const byX = [...pts].sort((a, b) => a.x - b.x);
+      const byY = [...pts].sort((a, b) => a.y - b.y);
+      [byX[0], byX[1], byX[byX.length - 1], byX[byX.length - 2], byY[0], byY[1], byY[byY.length - 1], byY[byY.length - 2]].forEach((p) => { if (p) extremeZs.add(p.e.z); });
+    }
+
+    for (const p of pts) {
+      if (p.sel) continue;
+      const cx = sx(p.x), cy = sy(p.y);
+      const tip = `${p.e.z} ${p.e.symbol} (${p.e.name}) · ${propX.short}: ${p.rx} · ${propY.short}: ${p.ry}`;
+      inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${rBase}" fill="${p.col}" opacity="${op.toFixed(2)}" style="cursor:pointer"></circle>`;
+      if (labelMode === "all" || (labelMode === "extremes" && extremeZs.has(p.e.z))) {
+        inner += `<text x="${(cx + rBase + 2).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--text-muted)" font-size="8.5" pointer-events="none">${p.e.symbol}</text>`;
+      }
+    }
+    for (const p of pts) {
+      if (!p.sel) continue;
+      const cx = sx(p.x), cy = sy(p.y);
+      const tip = `${p.e.z} ${p.e.symbol} (${p.e.name}) · ${propX.short}: ${p.rx} · ${propY.short}: ${p.ry}`;
+      inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(rBase + 1.4).toFixed(1)}" fill="${p.col}" stroke="#fff" stroke-width="1.3" opacity="${Math.min(1, op + 0.12).toFixed(2)}" style="cursor:pointer"></circle>`;
+      if (labelMode !== "none") {
+        inner += `<text x="${(cx + rBase + 3.5).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--text)" font-size="9.5" font-weight="700" pointer-events="none">${p.e.symbol}</text>`;
+      }
+    }
+
+    const legend = `<span class="diag-leg-item">n = ${n}</span><span class="diag-leg-item">r = ${r.toFixed(3)}</span><span class="diag-leg-item"><strong>R² = ${r2.toFixed(3)}</strong></span>${eq}`;
+    const xl = `${propX.short}${propX.unit ? ` (${propX.unit})` : ""}${logX ? " [Log]" : ""}`;
+    const yl = `${propY.short}${propY.unit ? ` (${propY.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const meta = showCrosshair ? { xMin, xMax, yMin, yMax, xLog: logX, yLog: logY, xName: "x", yName: "y" } : null;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, yl, inner, meta)}`;
+  }
+
+  // ---- 3b. Periodic Trend Plot (Property vs Atomic Number Z) ----
+  function renderPeriodicTrend(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
+    const { logY = false, showLines = true, showPeriods = true, getColor = null } = opts;
+    const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
+    const pts = [];
+    for (const e of pool) {
+      const v = resolveVal(e, prop).value;
+      if (v == null || Number.isNaN(Number(v))) continue;
+      const nv = Number(v);
+      if (logY && nv <= 0) continue;
+      pts.push({ e, z: e.z, y: logY ? Math.log10(nv) : nv, raw: nv, sel: selectedSet.has(e.z), col: getColor ? getColor(e) : "#3B82F6" });
+    }
+    if (pts.length < 2) return `<div class="empty-hint">Not enough numeric data to plot periodic trend.</div>`;
+    pts.sort((a, b) => a.z - b.z);
+
+    const ml = 64, mr = 18, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const xMin = 0, xMax = 120;
+    let yMin = Math.min(...pts.map((p) => p.y)), yMax = Math.max(...pts.map((p) => p.y));
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+    const padY = (yMax - yMin) * 0.08;
+    yMin -= padY; yMax += padY;
+
+    const sx = (z) => ml + ((z - xMin) / (xMax - xMin)) * pw;
+    const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
+    const fmtY = (v) => {
+      const val = logY ? Math.pow(10, v) : v;
+      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
+      return Number(val.toPrecision(3)).toString();
+    };
+
+    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => `${Math.round(v)}`, fmtY, true);
+
+    if (showPeriods) {
+      const breaks = [2, 10, 18, 36, 54, 86];
+      for (const bz of breaks) {
+        const x = sx(bz + 0.5);
+        inner += `<line x1="${x.toFixed(1)}" y1="${mt}" x2="${x.toFixed(1)}" y2="${mt + ph}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="0.9" opacity="0.7"/>`;
+      }
+      const pCenters = [[1, 1.5], [2, 6], [3, 14], [4, 27], [5, 45], [6, 70], [7, 102]];
+      for (const [pNum, cz] of pCenters) {
+        inner += `<text x="${sx(cz).toFixed(1)}" y="${mt + 11}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-weight="600" opacity="0.75">P${pNum}</text>`;
+      }
+    }
+
+    if (showLines) {
+      // Connect consecutive elements within each period
+      const byPeriod = new Map();
+      for (const p of pts) {
+        const per = p.e.period || 1;
+        if (!byPeriod.has(per)) byPeriod.set(per, []);
+        byPeriod.get(per).push(p);
+      }
+      for (const list of byPeriod.values()) {
+        if (list.length > 1) {
+          inner += `<polyline points="${list.map((p) => `${sx(p.z).toFixed(1)},${sy(p.y).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.35" opacity="0.55"/>`;
+        }
+      }
+    }
+
+    for (const p of pts) {
+      const cx = sx(p.z), cy = sy(p.y);
+      const tip = `Z=${p.z} ${p.e.symbol} (${p.e.name}) · ${prop.short}: ${p.raw}`;
+      if (p.sel) {
+        inner += `<circle class="sc-pt" data-z="${p.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="4.8" fill="${p.col}" stroke="#fff" stroke-width="1.3" style="cursor:pointer"></circle>`;
+        inner += `<text x="${(cx + 6).toFixed(1)}" y="${(cy + 3).toFixed(1)}" fill="var(--text)" font-size="9" font-weight="700" pointer-events="none">${p.e.symbol}</text>`;
+      } else {
+        inner += `<circle class="sc-pt" data-z="${p.z}" data-tip="${esc(tip)}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3.1" fill="${p.col}" opacity="0.82" style="cursor:pointer"></circle>`;
+      }
+    }
+
+    const yl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const legend = `<span class="diag-leg-item"><strong>Periodic Trend vs Z</strong> (${pts.length} elements)</span>`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "Atomic Number (Z)", yl, inner, { xMin, xMax, yMin, yMax, yLog: logY, xName: "Z", yName: prop.short })}`;
+  }
+
+  // ---- 3c. Distribution Histogram ----
+  function renderHistogram(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
+    const { logX = false, bins = 16 } = opts;
+    const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
+    const vals = [];
+    for (const e of pool) {
+      const v = resolveVal(e, prop).value;
+      if (v == null || Number.isNaN(Number(v))) continue;
+      const nv = Number(v);
+      if (logX && nv <= 0) continue;
+      vals.push({ e, x: logX ? Math.log10(nv) : nv, raw: nv, sel: selectedSet.has(e.z) });
+    }
+    if (vals.length < 2) return `<div class="empty-hint">Not enough numeric data to build a distribution histogram.</div>`;
+
+    const xs = vals.map((d) => d.x).sort((a, b) => a - b);
+    let xMin = xs[0], xMax = xs[xs.length - 1];
+    if (xMin === xMax) { xMin -= 1; xMax += 1; }
+    const nBins = Math.max(5, Math.min(32, Number(bins) || 16));
+    const bw = (xMax - xMin) / nBins;
+    const counts = Array(nBins).fill(0);
+    const selCounts = Array(nBins).fill(0);
+    for (const d of vals) {
+      const idx = Math.min(nBins - 1, Math.floor((d.x - xMin) / bw));
+      counts[idx]++;
+      if (d.sel) selCounts[idx]++;
+    }
+    const maxC = Math.max(1, ...counts);
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const median = xs[Math.floor(xs.length / 2)];
+
+    const ml = 46, mr = 18, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const sx = (x) => ml + ((x - xMin) / (xMax - xMin)) * pw;
+    const sy = (c) => mt + ph - (c / (maxC * 1.12)) * ph;
+
+    const fmtX = (v) => {
+      const val = logX ? Math.pow(10, v) : v;
+      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
+      return Number(val.toPrecision(3)).toString();
+    };
+
+    let inner = ticksHtml(ml, mt, pw, ph, xMin, xMax, 0, maxC * 1.12, fmtX, (v) => `${Math.round(v)}`, true);
+
+    const barPx = pw / nBins;
+    for (let i = 0; i < nBins; i++) {
+      if (!counts[i]) continue;
+      const bx = ml + i * barPx + 1;
+      const by = sy(counts[i]);
+      const bh = mt + ph - by;
+      const lo = fmtX(xMin + i * bw), hi = fmtX(xMin + (i + 1) * bw);
+      inner += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(2, barPx - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="var(--accent)" opacity="0.82"><title>${lo} – ${hi}: ${counts[i]} elements</title></rect>`;
+    }
+
+    // Mean & Median reference lines
+    inner += `<line x1="${sx(mean).toFixed(1)}" y1="${mt}" x2="${sx(mean).toFixed(1)}" y2="${mt + ph}" stroke="#F59E0B" stroke-width="1.6" stroke-dasharray="4,3"/>`;
+    inner += `<line x1="${sx(median).toFixed(1)}" y1="${mt}" x2="${sx(median).toFixed(1)}" y2="${mt + ph}" stroke="#10B981" stroke-width="1.6" stroke-dasharray="2,3"/>`;
+
+    const xl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logX ? " [Log]" : ""}`;
+    const legend = `
+      <span class="diag-leg-item">n = ${vals.length}</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#F59E0B"></span>Mean: ${fmtX(mean)}</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#10B981"></span>Median: ${fmtX(median)}</span>
+    `;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, "Element Count", inner, { xMin, xMax, yMin: 0, yMax: maxC * 1.12, xLog: logX, xName: prop.short, yName: "Count" })}`;
+  }
+
+  // ---- 3d. Group / Series Box-and-Whisker Plot ----
+  function renderGroupBoxPlot(allElems, selectedSet, prop, resolveVal, opts = {}, w = 580, h = 235) {
+    const { groupBy = "series", logY = false, showPoints = true } = opts;
+    const pool = selectedSet.size > 0 ? allElems.filter((e) => selectedSet.has(e.z)) : allElems;
+    const SHORT_SERIES = {
+      "Alkali metals": "Alkali",
+      "Alkaline earth metals": "Alk. Earth",
+      "Transition metals": "Trans. Met.",
+      "Post-transition metals": "Post-TM",
+      "Metalloids": "Metalloid",
+      "Reactive nonmetals": "Nonmetal",
+      "Halogens": "Halogen",
+      "Noble gases": "Noble Gas",
+      "Lanthanides": "Lanthanide",
+      "Actinides": "Actinide",
+    };
+
+    const groupsMap = new Map();
+    for (const e of pool) {
+      const v = resolveVal(e, prop).value;
+      if (v == null || Number.isNaN(Number(v))) continue;
+      const nv = Number(v);
+      if (logY && nv <= 0) continue;
+      let gKey = "";
+      if (groupBy === "block") gKey = `${e.block || "?"}-block`;
+      else if (groupBy === "period") gKey = `P${e.period}`;
+      else gKey = SHORT_SERIES[e.category] || e.category || "Other";
+      if (!groupsMap.has(gKey)) groupsMap.set(gKey, []);
+      groupsMap.get(gKey).push({ e, y: logY ? Math.log10(nv) : nv, raw: nv, sel: selectedSet.has(e.z) });
+    }
+
+    let groups = [...groupsMap.entries()].filter(([, arr]) => arr.length >= 1);
+    if (!groups.length) return `<div class="empty-hint">Not enough numeric data for box plot.</div>`;
+    if (groupBy === "block") {
+      const ord = ["s-block", "p-block", "d-block", "f-block"];
+      groups.sort((a, b) => ord.indexOf(a[0]) - ord.indexOf(b[0]));
+    } else if (groupBy === "period") {
+      groups.sort((a, b) => Number(a[0].slice(1)) - Number(b[0].slice(1)));
+    } else {
+      // Sort series by median value
+      const med = (arr) => { const s = arr.map((d) => d.y).sort((a, b) => a - b); return s[Math.floor(s.length / 2)]; };
+      groups.sort((a, b) => med(a[1]) - med(b[1]));
+    }
+
+    const allY = groups.flatMap(([, arr]) => arr.map((d) => d.y));
+    let yMin = Math.min(...allY), yMax = Math.max(...allY);
+    if (yMin === yMax) { yMin -= 1; yMax += 1; }
+    const padY = (yMax - yMin) * 0.08;
+    yMin -= padY; yMax += padY;
+
+    const ml = 64, mr = 16, mt = 14, mb = 44;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const sy = (y) => mt + ph - ((y - yMin) / (yMax - yMin)) * ph;
+    const fmtY = (v) => {
+      const val = logY ? Math.pow(10, v) : v;
+      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(1);
+      return Number(val.toPrecision(3)).toString();
+    };
+
+    // Horizontal grid + Y ticks
+    let inner = "";
+    for (let i = 0; i <= 4; i++) {
+      const f = i / 4;
+      const y = mt + ph - f * ph;
+      inner += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      inner += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="10">${esc(fmtY(yMin + f * (yMax - yMin)))}</text>`;
+    }
+
+    const step = pw / groups.length;
+    const boxW = Math.min(34, step * 0.52);
+    const quant = (sorted, q) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
+
+    groups.forEach(([gName, arr], idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const cx = ml + (idx + 0.5) * step;
+      const ys = arr.map((d) => d.y).sort((a, b) => a - b);
+      const q0 = ys[0], q1 = quant(ys, 0.25), q2 = quant(ys, 0.5), q3 = quant(ys, 0.75), q4 = ys[ys.length - 1];
+
+      // Whisker
+      inner += `<line x1="${cx.toFixed(1)}" y1="${sy(q0).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${sy(q4).toFixed(1)}" stroke="${col}" stroke-width="1.3" opacity="0.75"/>`;
+      inner += `<line x1="${(cx - boxW * 0.3).toFixed(1)}" y1="${sy(q0).toFixed(1)}" x2="${(cx + boxW * 0.3).toFixed(1)}" y2="${sy(q0).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>`;
+      inner += `<line x1="${(cx - boxW * 0.3).toFixed(1)}" y1="${sy(q4).toFixed(1)}" x2="${(cx + boxW * 0.3).toFixed(1)}" y2="${sy(q4).toFixed(1)}" stroke="${col}" stroke-width="1.3"/>`;
+      // IQR Box
+      const top = sy(q3), bot = sy(q1);
+      inner += `<rect x="${(cx - boxW / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${boxW.toFixed(1)}" height="${Math.max(2, bot - top).toFixed(1)}" rx="2" fill="${col}" fill-opacity="0.25" stroke="${col}" stroke-width="1.5"/>`;
+      // Median line
+      inner += `<line x1="${(cx - boxW / 2).toFixed(1)}" y1="${sy(q2).toFixed(1)}" x2="${(cx + boxW / 2).toFixed(1)}" y2="${sy(q2).toFixed(1)}" stroke="${col}" stroke-width="2.2"/>`;
+
+      // Individual jittered points (clickable!)
+      if (showPoints) {
+        arr.forEach((d, j) => {
+          const jitter = ((j % 5) - 2) * (boxW * 0.14);
+          const tip = `${d.e.z} ${d.e.symbol} (${d.e.name}) · ${prop.short}: ${d.raw}`;
+          inner += `<circle class="sc-pt" data-z="${d.e.z}" data-tip="${esc(tip)}" cx="${(cx + jitter).toFixed(1)}" cy="${sy(d.y).toFixed(1)}" r="${d.sel ? 3.8 : 2.3}" fill="${col}" ${d.sel ? 'stroke="#fff" stroke-width="1.1"' : 'opacity="0.75"'} style="cursor:pointer"></circle>`;
+        });
+      }
+
+      // X label
+      const rot = groups.length > 6 ? ` transform="rotate(-22 ${cx.toFixed(1)} ${mt + ph + 14})"` : "";
+      inner += `<text x="${cx.toFixed(1)}" y="${mt + ph + 15}" text-anchor="${groups.length > 6 ? "end" : "middle"}" fill="var(--text-muted)" font-size="9"${rot}>${esc(gName)}</text>`;
+    });
+
+    const yl = `${prop.short}${prop.unit ? ` (${prop.unit})` : ""}${logY ? " [Log]" : ""}`;
+    const legend = `<span class="diag-leg-item"><strong>Box Plot by ${groupBy === "block" ? "Block" : (groupBy === "period" ? "Period" : "Element Series")}</strong> (IQR + Median + Elements)</span>`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "", yl, inner, null)}`;
+  }
+
+  // ---- 4. Debye Molar Heat Capacity Cv(T) ----
+  function debyeCv(T, thetaD) {
+    if (T <= 0.1) return 0;
+    const xm = thetaD / T;
+    if (xm > 45) return 9 * R_GAS * (4 * Math.pow(Math.PI, 4) / 15) * Math.pow(T / thetaD, 3);
+    const steps = 40;
+    const dx = xm / steps;
+    let sum = 0;
+    for (let i = 1; i <= steps; i++) {
+      const x = (i - 0.5) * dx;
+      const ex = Math.exp(x);
+      sum += (Math.pow(x, 4) * ex) / Math.pow(ex - 1, 2);
+    }
+    return 9 * R_GAS * Math.pow(T / thetaD, 3) * sum * dx;
+  }
+
+  function renderDebye(elems, w = 560, h = 250) {
+    const pool = elems.filter((e) => e.debye_temperature > 0).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements with Debye temperatures (e.g. C, Be, Fe, Cu, Pb) to plot Debye Cv(T).</div>`;
+    }
+    const ml = 50, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const tMax = 1000, cvMax = 28;
+    const sx = (t) => ml + (t / tMax) * pw;
+    const sy = (c) => mt + ph - (c / cvMax) * ph;
+
+    let inner = ticksHtml(ml, mt, pw, ph, 0, tMax, 0, cvMax, (v) => `${Math.round(v)}`, (v) => v.toFixed(0));
+    const y3R = sy(3 * R_GAS);
+    inner += `<line x1="${ml}" y1="${y3R}" x2="${ml + pw}" y2="${y3R}" stroke="var(--text-muted)" stroke-dasharray="4,4" stroke-width="1"/>`;
+    inner += `<text x="${ml + pw - 4}" y="${y3R - 4}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">Dulong–Petit 3R (24.94)</text>`;
+    inner += `<line x1="${sx(298)}" y1="${mt}" x2="${sx(298)}" y2="${mt + ph}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="1"/>`;
+    inner += `<text x="${sx(298) + 4}" y="${mt + 12}" fill="var(--text-muted)" font-size="9">298 K</text>`;
+
+    const legend = [];
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const pts = [];
+      for (let i = 0; i <= 50; i++) {
+        const t = (i / 50) * tMax;
+        pts.push(`${sx(t).toFixed(1)},${sy(debyeCv(t, e.debye_temperature)).toFixed(1)}`);
+      }
+      inner += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol} (ΘD=${e.debye_temperature} K)</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "Temperature (K)", "Cv (J / mol·K)", inner, { xMin: 0, xMax: tMax, yMin: 0, yMax: cvMax, xName: "T", xUnit: "K", yName: "Cv", yUnit: "J/mol·K" })}`;
+  }
+
+  // ---- 5. Vapor Pressure P_vap(T) in Torr (Clausius-Clapeyron) ----
+  function renderVaporPressure(elems, w = 560, h = 250) {
+    const pool = elems.filter((e) => e.boiling_point > 0).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements to plot Clausius–Clapeyron vapor pressure curves (Torr vs. K).</div>`;
+    }
+    const ml = 54, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const tMax = Math.max(...pool.map((e) => e.boiling_point)) * 1.1;
+    const lpMin = -8, lpMax = 3.5; // log10(P / Torr)
+    const sx = (t) => ml + (t / tMax) * pw;
+    const sy = (lp) => mt + ph - ((Math.max(lpMin, Math.min(lpMax, lp)) - lpMin) / (lpMax - lpMin)) * ph;
+
+    let inner = ticksHtml(ml, mt, pw, ph, 0, tMax, lpMin, lpMax, (v) => `${Math.round(v)}`, (v) => `10^${v.toFixed(0)}`);
+    const y760 = sy(Math.log10(760));
+    const yUHV = sy(-6);
+    inner += `<line x1="${ml}" y1="${y760}" x2="${ml + pw}" y2="${y760}" stroke="var(--text-muted)" stroke-dasharray="4,4" stroke-width="1"/>`;
+    inner += `<text x="${ml + pw - 4}" y="${y760 - 4}" text-anchor="end" fill="var(--text-muted)" font-size="9">760 Torr (1 atm)</text>`;
+    inner += `<line x1="${ml}" y1="${yUHV}" x2="${ml + pw}" y2="${yUHV}" stroke="var(--text-muted)" stroke-dasharray="2,4" stroke-width="0.9"/>`;
+    inner += `<text x="${ml + pw - 4}" y="${yUHV - 4}" text-anchor="end" fill="var(--text-muted)" font-size="9">10⁻⁶ Torr (HV)</text>`;
+
+    const legend = [];
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const tb = e.boiling_point;
+      const dhv = (e.evaporation_heat || (0.088 * tb)) * 1000;
+      const pts = [];
+      for (let i = 1; i <= 50; i++) {
+        const t = (i / 50) * tMax;
+        const lp = Math.log10(760) + (dhv / (R_GAS * 2.302585)) * (1 / tb - 1 / t);
+        if (lp >= lpMin && lp <= lpMax) pts.push(`${sx(t).toFixed(1)},${sy(lp).toFixed(1)}`);
+      }
+      if (pts.length > 1) inner += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.2"/>`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol} (Tb ${Math.round(tb)} K)</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "Temperature (K)", "log₁₀ P_vap (Torr)", inner, { xMin: 0, xMax: tMax, yMin: lpMin, yMax: lpMax, xName: "T", xUnit: "K", yLog: true, yUnit: "Torr" })}`;
+  }
+
+  // ---- 6. Successive Ionization Energy Shell-Jump Plot (1st–6th) ----
+  function renderIESteps(elems, w = 560, h = 250) {
+    const pool = elems.filter((e) => e.ie_1 != null).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements (e.g. Na, Mg, Al, Si) to visualize core-shell ionization jumps.</div>`;
+    }
+    const ml = 54, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const allVals = [];
+    pool.forEach((e) => { for (let k = 1; k <= 6; k++) if (e[`ie_${k}`] > 0) allVals.push(Math.log10(e[`ie_${k}`])); });
+    const yMin = Math.floor(Math.min(...allVals) * 2) / 2;
+    const yMax = Math.ceil(Math.max(...allVals) * 2) / 2;
+    const sx = (k) => ml + ((k - 1) / 5) * pw;
+    const sy = (ly) => mt + ph - ((ly - yMin) / (yMax - yMin || 1)) * ph;
+
+    let inner = ticksHtml(ml, mt, pw, ph, 1, 6, yMin, yMax, (v) => `${Math.round(v)}`, (v) => `${Math.round(Math.pow(10, v))}`);
+    const legend = [];
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const pts = [];
+      for (let k = 1; k <= 6; k++) {
+        const val = e[`ie_${k}`];
+        if (val > 0) {
+          const x = sx(k), y = sy(Math.log10(val));
+          pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+          inner += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${col}" stroke="#fff" stroke-width="0.8"><title>${e.symbol} IE${k}: ${val} eV</title></circle>`;
+        }
+      }
+      if (pts.length > 1) inner += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.1"/>`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol}</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "Ionization Order (n)", "IE (eV, log scale)", inner)}`;
+  }
+
+  // ---- 7. Hume-Rothery & Miedema Alloy Compatibility Table ----
+  function renderAlloyTable(host, solutes) {
+    if (!host || !solutes.length) {
+      return `<div class="empty-hint">Select 2 or more elements on the periodic table to evaluate Hume–Rothery solid-solution rules &amp; Miedema mixing compatibility.</div>`;
+    }
+    const rHost = host.metallic_radius || host.atomic_radius || host.covalent_radius_pyykko;
+    const enHost = host.en_pauling;
+    const csHost = host.crystal_system;
+    const vHost = host.valence_electrons;
+
+    const rows = solutes.map((s) => {
+      const rS = s.metallic_radius || s.atomic_radius || s.covalent_radius_pyykko;
+      const dr = rHost && rS ? Math.abs(rS - rHost) / rHost * 100 : null;
+      const den = enHost != null && s.en_pauling != null ? Math.abs(s.en_pauling - enHost) : null;
+      const sameStruct = csHost && s.crystal_system ? csHost === s.crystal_system : null;
+      const dv = vHost != null && s.valence_electrons != null ? Math.abs(s.valence_electrons - vHost) : null;
+      const dphi = host.en_miedema != null && s.en_miedema != null ? Math.abs(s.en_miedema - host.en_miedema) : null;
+
+      let score = 0, checks = 0;
+      if (dr != null) { checks++; if (dr <= 15) score++; }
+      if (den != null) { checks++; if (den <= 0.4) score++; }
+      if (sameStruct != null) { checks++; if (sameStruct) score++; }
+      if (dv != null) { checks++; if (dv <= 1) score++; }
+      const ratio = checks ? score / checks : 0;
+      const verdict = ratio >= 0.75 ? ["High", "ok"] : (ratio >= 0.5 ? ["Moderate", "warn"] : ["Low", "bad"]);
+
+      return `<tr>
+        <td><strong>${s.symbol}</strong> (${s.z})</td>
+        <td class="num"><span class="badge ${dr != null && dr <= 15 ? "ok" : "bad"}">${dr != null ? dr.toFixed(1) + "%" : "—"}</span></td>
+        <td class="num"><span class="badge ${den != null && den <= 0.4 ? "ok" : "warn"}">${den != null ? den.toFixed(2) : "—"}</span></td>
+        <td class="ctr"><span class="badge ${sameStruct ? "ok" : "warn"}">${s.crystal_system || "—"}</span></td>
+        <td class="num">${dv != null ? dv : "—"}</td>
+        <td class="num">${dphi != null ? dphi.toFixed(2) + " V" : "—"}</td>
+        <td class="ctr"><span class="badge ${verdict[1]}">${verdict[0]}</span></td>
+      </tr>`;
+    }).join("");
+
+    return `<table class="data-table">
+      <thead><tr>
+        <th>Solute</th>
+        <th class="num" title="Hume-Rothery: < 15% favorable">Size δr</th>
+        <th class="num" title="Hume-Rothery: < 0.4 favorable">|Δχ|</th>
+        <th class="ctr" title="Host: ${esc(csHost || '—')}">Crystal</th>
+        <th class="num">|Δv|</th>
+        <th class="num" title="Miedema work function difference">|Δφ*|</th>
+        <th class="ctr">Solubility</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+
+  // ---- 8. Miedema Interaction Parameter & Regular-Solution Binary Phase Diagram ----
+  function computeMiedemaOmega(a, b) {
+    // Semi-empirical Miedema interaction parameter Omega (kJ/mol)
+    const pA = a.en_miedema, pB = b.en_miedema;
+    const nA = a.miedema_electron_density, nB = b.miedema_electron_density;
+    const vA = a.miedema_molar_volume, vB = b.miedema_molar_volume;
+    if (pA != null && pB != null && nA > 0 && nB > 0 && vA > 0 && vB > 0) {
+      const dPhi = pA - pB;
+      const dn13 = Math.cbrt(nA) - Math.cbrt(nB);
+      const nInvAvg = 0.5 * (1 / Math.cbrt(nA) + 1 / Math.cbrt(nB));
+      const v23 = 0.5 * (Math.pow(vA, 2 / 3) + Math.pow(vB, 2 / 3));
+      const omega = (2 * v23 / nInvAvg) * (-12.3 * dPhi * dPhi + 115.6 * dn13 * dn13) * 0.095;
+      return { omega: Math.max(-120, Math.min(120, omega)), source: "Miedema" };
+    }
+    const dEn = (a.en_pauling != null && b.en_pauling != null) ? Math.abs(a.en_pauling - b.en_pauling) : 0;
+    const rA = a.metallic_radius || a.atomic_radius || a.covalent_radius_pyykko || 140;
+    const rB = b.metallic_radius || b.atomic_radius || b.covalent_radius_pyykko || 140;
+    const dr = Math.abs(rA - rB) / Math.max(rA, rB);
+    const omega = -45 * dEn * dEn + 160 * dr * dr;
+    return { omega: Math.max(-100, Math.min(100, omega)), source: "EN/Size Est." };
+  }
+
+  function renderBinaryPhaseDiagram(a, b, w = 560, h = 230) {
+    if (!a || !b || !a.melting_point || !b.melting_point) {
+      return `<div class="empty-hint">Select 2 elements with melting points to plot the Miedema / Regular-Solution binary T–x phase diagram.</div>`;
+    }
+    const { omega } = computeMiedemaOmega(a, b);
+    const tmA = a.melting_point, tmB = b.melting_point;
+    const dHfA = (a.fusion_heat || (0.010 * tmA)) * 1000; // J/mol (Richard's rule fallback)
+    const dHfB = (b.fusion_heat || (0.010 * tmB)) * 1000;
+    const dSA = dHfA / tmA, dSB = dHfB / tmB;
+
+    // Approximate liquidus & solidus with regular-solution melting depression
+    const omL = omega * 0.65 * 1000; // J/mol
+    const omS = omega * 1000;        // J/mol
+    const liqPts = [], solPts = [];
+    const N = 40;
+    for (let i = 0; i <= N; i++) {
+      const x = i / N;
+      const tIdeal = (1 - x) * tmA + x * tmB;
+      const lens = 0.08 * Math.abs(tmA - tmB) * 4 * x * (1 - x);
+      const excess = (omS - omL) * x * (1 - x) / ((1 - x) * dSA + x * dSB);
+      const tLiq = Math.max(50, tIdeal + lens * 0.65 - Math.max(0, excess * 0.45));
+      const tSol = Math.max(40, tIdeal - lens * 0.65 - Math.max(0, excess * 0.85));
+      liqPts.push({ x, t: tLiq });
+      solPts.push({ x, t: Math.min(tLiq, tSol) });
+    }
+
+    // Solid-state miscibility gap binodal when omega > 0: T_bin(x) = Omega_S*(1-2x) / (R*ln((1-x)/x))
+    const binPts = [];
+    const tcGap = omS > 0 ? omS / (2 * R_GAS) : 0;
+    if (tcGap > 80) {
+      for (let i = 1; i < N; i++) {
+        const x = i / N;
+        const tb = Math.abs(x - 0.5) < 1e-4 ? tcGap : (omS * (1 - 2 * x)) / (R_GAS * Math.log((1 - x) / x));
+        const maxT = solPts[i].t;
+        if (tb > 0) binPts.push({ x, t: Math.min(tb, maxT) });
+      }
+    }
+
+    const ml = 54, mr = 18, mt = 14, mb = 34;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const tMax = Math.max(tmA, tmB, ...liqPts.map((p) => p.t)) * 1.12;
+    const tMin = Math.max(0, Math.min(tmA, tmB, ...solPts.map((p) => p.t)) * 0.55);
+    const sx = (x) => ml + x * pw;
+    const sy = (t) => mt + ph - ((Math.max(tMin, Math.min(tMax, t)) - tMin) / (tMax - tMin)) * ph;
+
+    let inner = "";
+    // Shaded L+S two-phase lens
+    const lensPoly = [
+      ...liqPts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`),
+      ...[...solPts].reverse().map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`),
+    ].join(" ");
+    inner += `<polygon points="${lensPoly}" fill="rgba(59, 130, 246, 0.22)" stroke="none"/>`;
+
+    // Shaded Miscibility Gap if present
+    if (binPts.length > 2) {
+      const gapPoly = [
+        `${sx(binPts[0].x).toFixed(1)},${sy(tMin).toFixed(1)}`,
+        ...binPts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`),
+        `${sx(binPts[binPts.length - 1].x).toFixed(1)},${sy(tMin).toFixed(1)}`,
+      ].join(" ");
+      inner += `<polygon points="${gapPoly}" fill="rgba(245, 158, 11, 0.22)" stroke="none"/>`;
+      inner += `<polyline points="${binPts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`).join(" ")}" fill="none" stroke="#F59E0B" stroke-width="1.8" stroke-dasharray="4,3"/>`;
+      inner += `<text x="${sx(0.5).toFixed(1)}" y="${sy((tMin + Math.min(tcGap, solPts[N / 2].t)) * 0.5).toFixed(1)}" text-anchor="middle" fill="#F59E0B" font-size="10" font-weight="700">α₁ + α₂ (Miscibility Gap)</text>`;
+    }
+
+    inner += ticksHtml(ml, mt, pw, ph, 0, 1, tMin, tMax, (v) => v.toFixed(2), (v) => `${Math.round(v)}`);
+    inner += `<polyline points="${liqPts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`).join(" ")}" fill="none" stroke="#3B82F6" stroke-width="2.2"/>`;
+    inner += `<polyline points="${solPts.map((p) => `${sx(p.x).toFixed(1)},${sy(p.t).toFixed(1)}`).join(" ")}" fill="none" stroke="#10B981" stroke-width="2.0"/>`;
+
+    // Region Labels
+    inner += `<text x="${sx(0.5).toFixed(1)}" y="${sy(tMax * 0.94).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="10.5" font-weight="700">Liquid (L)</text>`;
+    inner += `<text x="${sx(0.5).toFixed(1)}" y="${sy((liqPts[N / 2].t + solPts[N / 2].t) * 0.5).toFixed(1)}" text-anchor="middle" fill="var(--accent)" font-size="9.5" font-weight="600">L + S</text>`;
+    inner += `<text x="${sx(0.16).toFixed(1)}" y="${sy(tMin + (tMax - tMin) * 0.12).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-weight="600">${a.symbol}-rich (α)</text>`;
+    inner += `<text x="${sx(0.84).toFixed(1)}" y="${sy(tMin + (tMax - tMin) * 0.12).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="10" font-weight="600">${b.symbol}-rich (β)</text>`;
+
+    const legend = `
+      <span class="diag-leg-item"><strong>${a.symbol}–${b.symbol}</strong> Binary Phase (Regular-Solution / Miedema Model)</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#3B82F6"></span>Liquidus</span>
+      <span class="diag-leg-item"><span class="diag-dot" style="background:#10B981"></span>Solidus</span>
+      ${tcGap > 80 ? `<span class="diag-leg-item"><span class="diag-dot" style="background:#F59E0B"></span>Binodal (Tc ≈ ${Math.round(tcGap)} K)</span>` : ""}
+    `;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, `Mole Fraction x(${b.symbol})`, "Temperature (K)", inner, { xMin: 0, xMax: 1, yMin: tMin, yMax: tMax, xName: `x(${b.symbol})`, yName: "T", yUnit: "K" })}`;
+  }
+
+  // ---- Interactive Crosshair, Tooltip & Click-to-Select Binder ----
+  function attachInteractivity(container, onSelectZ) {
+    const svg = container.querySelector("svg.diag-svg");
+    if (!svg) return;
+
+    let tipEl = container.querySelector(".diag-float-tip");
+    if (!tipEl) {
+      tipEl = document.createElement("div");
+      tipEl.className = "diag-float-tip hidden";
+      container.style.position = "relative";
+      container.appendChild(tipEl);
+    }
+
+    // Scatter point click & hover
+    svg.querySelectorAll(".sc-pt").forEach((pt) => {
+      pt.addEventListener("mouseenter", () => {
+        tipEl.textContent = pt.dataset.tip || "";
+        tipEl.classList.remove("hidden");
+      });
+      pt.addEventListener("mouseleave", () => tipEl.classList.add("hidden"));
+      pt.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (onSelectZ && pt.dataset.z) onSelectZ(Number(pt.dataset.z));
+      });
+    });
+
+    // Live SVG crosshair + coordinate readout
+    const rawMeta = svg.getAttribute("data-plot-meta");
+    if (!rawMeta) return;
+    let m;
+    try { m = JSON.parse(rawMeta); } catch (_) { return; }
+    const xhair = svg.querySelector(".diag-xhair");
+    const pw = m.w - m.ml - m.mr, ph = m.h - m.mt - m.mb;
+
+    const fmtVal = (v, isLog) => {
+      const val = isLog ? Math.pow(10, v) : v;
+      if (Math.abs(val) >= 1e4 || (Math.abs(val) > 0 && Math.abs(val) < 0.01)) return val.toExponential(2);
+      return Number(val.toPrecision(3)).toString();
+    };
+
+    svg.addEventListener("mousemove", (ev) => {
+      const ctm = svg.getScreenCTM();
+      if (!ctm) return;
+      const pt = svg.createSVGPoint();
+      pt.x = ev.clientX;
+      pt.y = ev.clientY;
+      const svgPt = pt.matrixTransform(ctm.inverse());
+      const vx = svgPt.x;
+      const vy = svgPt.y;
+      if (vx < m.ml || vx > m.ml + pw || vy < m.mt || vy > m.mt + ph) {
+        xhair.innerHTML = "";
+        return;
+      }
+      const xv = m.xMin + ((vx - m.ml) / pw) * (m.xMax - m.xMin);
+      const yv = m.yMin + ((m.mt + ph - vy) / ph) * (m.yMax - m.yMin);
+      const xTxt = `${m.xName ? m.xName + "=" : ""}${fmtVal(xv, m.xLog)}${m.xUnit ? " " + m.xUnit : ""}`;
+      const yTxt = `${m.yName ? m.yName + "=" : ""}${fmtVal(yv, m.yLog)}${m.yUnit ? " " + m.yUnit : ""}`;
+      const readout = `${xTxt}, ${yTxt}`;
+      xhair.innerHTML = `
+        <line x1="${vx.toFixed(1)}" y1="${m.mt}" x2="${vx.toFixed(1)}" y2="${m.mt + ph}" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.65"/>
+        <line x1="${m.ml}" y1="${vy.toFixed(1)}" x2="${m.ml + pw}" y2="${vy.toFixed(1)}" stroke="var(--accent)" stroke-width="0.9" stroke-dasharray="3,3" opacity="0.65"/>
+        <rect x="${m.ml + pw - 168}" y="${m.mt + 4}" width="164" height="18" rx="4" fill="var(--surface)" stroke="var(--border-strong)" opacity="0.92"/>
+        <text x="${m.ml + pw - 86}" y="${m.mt + 16}" text-anchor="middle" fill="var(--text)" font-size="9.5" font-weight="600">${esc(readout)}</text>
+      `;
+    });
+    svg.addEventListener("mouseleave", () => { xhair.innerHTML = ""; tipEl.classList.add("hidden"); });
+  }
+
+  return {
+    POURBAIX_ELEMENTS: Object.keys(POURBAIX_DB),
+    renderPTPhase,
+    renderPourbaix,
+    renderScatter,
+    renderPeriodicTrend,
+    renderHistogram,
+    renderGroupBoxPlot,
+    renderDebye,
+    renderVaporPressure,
+    renderIESteps,
+    renderAlloyTable,
+    renderBinaryPhaseDiagram,
+    attachInteractivity,
+  };
+})();

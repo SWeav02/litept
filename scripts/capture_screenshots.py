@@ -44,7 +44,11 @@ def capture(out_dir: Path) -> None:
                 "vizMode": "heatmap",
                 "scopeMode": "bulk",
                 "selectedZs": PRESET_GROUPS["3d TM"],
-                "inspectedZ": 26,
+                "inspectedZ": 21,
+                "activeTab": "inspector",
+                "splitOpen": True,
+                "splitTab": "plots",
+                "plotMode": "bar",
             },
         ),
         (
@@ -57,6 +61,10 @@ def capture(out_dir: Path) -> None:
                 "scopeMode": "bulk",
                 "selectedZs": PRESET_GROUPS["3d TM"],
                 "inspectedZ": 26,
+                "activeTab": "inspector",
+                "splitOpen": True,
+                "splitTab": "plots",
+                "plotMode": "scatter",
             },
         ),
         (

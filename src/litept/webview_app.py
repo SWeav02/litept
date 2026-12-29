@@ -7,6 +7,7 @@ Native System WebView shell for LitePT.
 
 from __future__ import annotations
 
+import base64
 import importlib.resources as pkg_resources
 import json
 import sys
@@ -69,13 +70,14 @@ def build_app_html(
 
     html_tpl = _read_web_asset("index.html")
     css = _read_web_asset("style.css")
+    diagrams_js = _read_web_asset("diagrams.js")
     js = _read_web_asset("app.js")
 
     return (
         html_tpl
         .replace("/*__LITEPT_CSS__*/", css)
         .replace("/*__LITEPT_BOOTSTRAP__*/", f"window.__LITEPT_BOOTSTRAP__ = {boot_json};")
-        .replace("/*__LITEPT_JS__*/", js)
+        .replace("/*__LITEPT_JS__*/", diagrams_js + "\n" + js)
     )
 
 
@@ -133,9 +135,9 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             cb = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
             cb.set_text(str(msg.get("text", "")), -1)
             cb.store()
-        elif action == "export_csv":
+        elif action in ("export_csv", "export_file"):
             dialog = Gtk.FileChooserDialog(
-                title="Export Comparison CSV",
+                title="Save Export File",
                 parent=win,
                 action=Gtk.FileChooserAction.SAVE,
             )
@@ -144,12 +146,15 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
                 Gtk.STOCK_SAVE, Gtk.ResponseType.OK,
             )
             dialog.set_do_overwrite_confirmation(True)
-            dialog.set_current_name(str(msg.get("filename", "litept_comparison.csv")))
+            dialog.set_current_name(str(msg.get("filename", "litept_export.csv")))
             resp = dialog.run()
             if resp == Gtk.ResponseType.OK:
                 dest = dialog.get_filename()
                 if dest:
-                    Path(dest).write_text(str(msg.get("content", "")), encoding="utf-8")
+                    if msg.get("encoding") == "base64":
+                        Path(dest).write_bytes(base64.b64decode(str(msg.get("content", ""))))
+                    else:
+                        Path(dest).write_text(str(msg.get("content", "")), encoding="utf-8")
             dialog.destroy()
         elif action == "open_url":
             url = str(msg.get("url", ""))
@@ -203,22 +208,28 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
                 except Exception:
                     pass
 
-        def export_csv(self, filename: str, content: str) -> bool:
+        def export_file(self, filename: str, content: str, encoding: str = "utf-8") -> bool:
             win = window_holder.get("win")
             if not win:
                 return False
             result = win.create_file_dialog(
                 webview.SAVE_DIALOG,
                 save_filename=filename,
-                file_types=("CSV Files (*.csv)", "All Files (*.*)"),
+                file_types=("All Files (*.*)",),
             )
             if not result:
                 return False
             dest = result[0] if isinstance(result, (list, tuple)) else result
             if dest:
-                Path(dest).write_text(content, encoding="utf-8")
+                if encoding == "base64":
+                    Path(dest).write_bytes(base64.b64decode(content))
+                else:
+                    Path(dest).write_text(content, encoding="utf-8")
                 return True
             return False
+
+        def export_csv(self, filename: str, content: str) -> bool:
+            return self.export_file(filename, content, "utf-8")
 
         def open_url(self, url: str) -> None:
             if url.startswith(("https://", "http://")):

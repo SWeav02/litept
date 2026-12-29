@@ -12,9 +12,15 @@
   <div id="app" class="app-shell">
     <!-- 1. Property & Contextual Parameter Bar (never wraps) -->
     <header class="card toolbar">
+      <div class="ctrl-group cat-wrap">
+        <select id="cat-select" class="select cat-select" aria-label="Property Category" title="Filter properties by category"></select>
+      </div>
+
       <div class="ctrl-group prop-wrap">
-        <label class="ctrl-label" for="prop-select">Property</label>
-        <select id="prop-select" class="select prop-select"></select>
+        <select id="prop-select" class="select prop-select" aria-label="Property"></select>
+        <span id="prop-info-badge" class="prop-info-badge" tabindex="0" aria-label="Property explanation">?
+          <span id="prop-info-tip" class="prop-info-tip"></span>
+        </span>
       </div>
 
       <div id="param-controls" class="param-controls hidden"></div>
@@ -25,23 +31,51 @@
         <button type="button" id="visual-btn" class="btn" title="Display, colormap, scaling & theme settings">
           <span class="gear-icon">⚙</span>
           <span>Visual</span>
-          <span id="visual-summary" class="visual-summary">Heatmap · viridis</span>
+          <span id="visual-summary" class="visual-summary">viridis</span>
         </button>
 
-        <!-- Visual Settings Popover -->
         <div id="visual-popover" class="visual-popover hidden" role="dialog" aria-label="Visual Settings">
           <div class="pop-row" id="viz-mode-wrap">
-            <span class="pop-label">Display Mode</span>
-            <div class="segmented" id="viz-mode-group">
-              <button type="button" class="seg-btn active" data-viz="heatmap">Heatmap</button>
-              <button type="button" class="seg-btn" data-viz="balls">Balls</button>
-              <button type="button" class="seg-btn" data-viz="hybrid">Color+Size</button>
+            <span class="pop-label">Display</span>
+            <div class="ctrl-group" style="gap:12px">
+              <label class="chk-label"><input type="checkbox" id="use-color-chk" checked /><span>Colormap</span></label>
+              <label class="chk-label"><input type="checkbox" id="use-size-chk" /><span>Size</span></label>
             </div>
+          </div>
+
+          <div class="pop-row" id="size-shape-wrap">
+            <label class="pop-label" for="size-shape-select">Size Shape</label>
+            <select id="size-shape-select" class="select pop-select">
+              <option value="sphere">Sphere (3D)</option>
+              <option value="circle">Circle (Flat)</option>
+              <option value="square">Square</option>
+              <option value="bar">Bar (Fill)</option>
+              <option value="diamond">Diamond</option>
+            </select>
           </div>
 
           <div class="pop-row" id="cmap-wrap">
             <label class="pop-label" for="cmap-select">Colormap</label>
-            <select id="cmap-select" class="select pop-select"></select>
+            <div class="ctrl-group">
+              <select id="cmap-select" class="select pop-select"></select>
+              <label class="chk-label" title="Invert colormap direction">
+                <input type="checkbox" id="reverse-cmap-chk" />
+                <span>Rev</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pop-row" id="base-color-wrap">
+            <label class="pop-label" for="base-color-select">Base Color</label>
+            <div class="ctrl-group">
+              <select id="base-color-select" class="select pop-select">
+                <option value="series">Element Series</option>
+                <option value="block">Orbital Block</option>
+                <option value="accent">Theme Accent</option>
+                <option value="custom">Custom…</option>
+              </select>
+              <input type="color" id="base-color-custom" class="exp-color-input hidden" value="#3b82f6" aria-label="Custom base color" />
+            </div>
           </div>
 
           <div class="pop-row" id="log-wrap">
@@ -52,13 +86,13 @@
             </label>
           </div>
 
-          <div class="pop-row" id="clip-wrap">
-            <span class="pop-label">Outlier Clip</span>
+          <div class="pop-row" id="range-wrap">
+            <span class="pop-label">Color Range</span>
             <div class="ctrl-group clip-group">
-              <input type="number" id="clip-low" class="input clip-input" min="0" max="49" step="1" value="0" aria-label="Lower clip percentile" />
+              <input type="number" id="color-min" class="input range-input" step="any" placeholder="Min" aria-label="Color scale minimum" />
               <span class="clip-sep">–</span>
-              <input type="number" id="clip-high" class="input clip-input" min="51" max="100" step="1" value="100" aria-label="Upper clip percentile" />
-              <span class="clip-sep">%</span>
+              <input type="number" id="color-max" class="input range-input" step="any" placeholder="Max" aria-label="Color scale maximum" />
+              <button type="button" id="color-range-reset-btn" class="btn small reset-mini-btn" title="Reset color range to automatic">↺</button>
             </div>
           </div>
 
@@ -72,8 +106,17 @@
               <option value="dark">Dark</option>
             </select>
           </div>
+
+          <div class="pop-divider"></div>
+
+          <div class="pop-row">
+            <span class="pop-label">Gallery</span>
+            <button type="button" id="online-packs-btn" class="btn small">Browse Themes &amp; Maps…</button>
+          </div>
         </div>
       </div>
+
+      <button type="button" id="pt-export-btn" class="btn" title="Export standardized Periodic Table diagram">⤓ Export</button>
 
       <button type="button" id="sources-btn" class="btn icon-btn" title="Data Sources & References">
         <span class="info-dot">i</span> Sources
@@ -85,7 +128,7 @@
       </a>
     </header>
 
-    <!-- 2. Selection Bar (Search, Scope, Quick-Select Chips — never wraps) -->
+    <!-- 2. Selection & Composable Filter Bar (never wraps) -->
     <section class="card preset-bar">
       <input id="search-input" class="input search-input" type="text" placeholder="Find Fe, 26..." autocomplete="off" />
 
@@ -96,78 +139,222 @@
 
       <span class="bar-sep"></span>
 
-      <div id="preset-chips" class="chip-row"></div>
+      <div class="filter-group" title="Combine filters to select matching elements">
+        <span class="ctrl-label">Filter</span>
+        <select id="flt-period" class="select flt-select" aria-label="Filter by Period">
+          <option value="">Period: All</option>
+          <option value="1">Period 1</option>
+          <option value="2">Period 2</option>
+          <option value="3">Period 3</option>
+          <option value="4">Period 4</option>
+          <option value="5">Period 5</option>
+          <option value="6">Period 6</option>
+          <option value="7">Period 7</option>
+        </select>
+        <select id="flt-group" class="select flt-select" aria-label="Filter by Group">
+          <option value="">Group: All</option>
+        </select>
+        <select id="flt-block" class="select flt-select" aria-label="Filter by Block">
+          <option value="">Block: All</option>
+          <option value="s">s-block</option>
+          <option value="p">p-block</option>
+          <option value="d">d-block</option>
+          <option value="f">f-block</option>
+        </select>
+        <select id="flt-series" class="select flt-select flt-series" aria-label="Filter by Series">
+          <option value="">Series: All</option>
+        </select>
+        <button type="button" id="flt-val-btn" class="flt-val-btn" title="Filter elements by active property value">Value ▾</button>
+      </div>
+
+      <button type="button" id="select-all-btn" class="chip" title="Select all elements with available data for the active property">Select All</button>
       <button type="button" id="clear-btn" class="chip clear-chip">Clear</button>
 
       <div class="spacer"></div>
       <span id="sel-badge" class="sel-badge">Selected: 0</span>
     </section>
 
-    <!-- 3. Periodic Table Canvas -->
-    <main class="card ptable-card">
-      <div id="ptable-grid" class="ptable-grid">
-        <div id="ptable-legend" class="ptable-legend"></div>
-      </div>
-    </main>
-
-    <!-- 4. Bottom Comparison Split -->
-    <section class="bottom-split">
-      <!-- Left: Horizontal Bar Chart -->
-      <div class="card chart-card">
-        <div class="card-header">
-          <span id="chart-title" class="card-title">Selected Elements Comparison</span>
-          <div class="segmented small" id="sort-group">
-            <button type="button" class="seg-btn active" data-sort="value">Sort: Value</button>
-            <button type="button" class="seg-btn" data-sort="z">Sort: Z</button>
-          </div>
+    <!-- 3. Dockable Main Workspace (Periodic Table + Draggable Splitter + 1 or 2 Visualizer Panes) -->
+    <div id="workspace" class="workspace dock-bottom">
+      <main class="card ptable-card" id="ptable-pane">
+        <div id="ptable-grid" class="ptable-grid">
+          <div id="ptable-legend" class="ptable-legend"></div>
         </div>
-        <div id="bar-chart" class="bar-chart"></div>
-      </div>
+      </main>
 
-      <!-- Right: Tabs (Comparison Table / Element Inspector) -->
-      <div class="card tabs-card">
-        <div class="tab-bar">
-          <button type="button" class="tab-btn active" data-tab="table">Comparison Table</button>
-          <button type="button" class="tab-btn" data-tab="inspector">Element Inspector</button>
-          <div class="spacer"></div>
-          <div id="table-actions" class="tab-actions">
-            <button type="button" id="copy-csv-btn" class="btn small">Copy CSV</button>
-            <button type="button" id="export-csv-btn" class="btn small">Export CSV…</button>
+      <div id="dock-splitter" class="dock-splitter" title="Drag to resize panel"></div>
+
+      <section id="panel-area" class="panel-area">
+        <!-- Pane 1 (Primary Visualizer) -->
+        <div class="card viz-pane" id="pane-0">
+          <div class="tab-bar">
+            <div class="pane-tabs" data-pane="0">
+              <button type="button" class="tab-btn active" data-tab="inspector">Inspector</button>
+              <button type="button" class="tab-btn" data-tab="plots">Plots</button>
+              <button type="button" class="tab-btn" data-tab="table">Table</button>
+              <button type="button" class="tab-btn" data-tab="explore">Explore<span class="diag-avail-dot hidden"></span></button>
+            </div>
+            <div class="spacer"></div>
+            <div class="pane-controls">
+              <button type="button" id="split-toggle-btn" class="btn small icon-only-btn" title="Split into two side-by-side visualizer panes">⊞</button>
+              <button type="button" id="dock-toggle-btn" class="btn small icon-only-btn" title="Switch panel between Bottom and Side dock">◧</button>
+            </div>
           </div>
-          <div id="inspector-actions" class="tab-actions hidden">
-            <input id="insp-filter" class="input small" type="text" placeholder="Filter properties..." />
-          </div>
+          <div class="pane-toolbar" id="pane-toolbar-0"></div>
+          <div class="pane-body" id="pane-body-0"></div>
         </div>
 
-        <div id="tab-table" class="tab-pane active">
-          <div class="table-scroll">
-            <table id="comp-table" class="data-table"></table>
+        <!-- Pane 2 (Optional Split Visualizer) -->
+        <div class="card viz-pane hidden" id="pane-1">
+          <div class="tab-bar">
+            <div class="pane-tabs" data-pane="1">
+              <button type="button" class="tab-btn" data-tab="inspector">Inspector</button>
+              <button type="button" class="tab-btn active" data-tab="plots">Plots</button>
+              <button type="button" class="tab-btn" data-tab="table">Table</button>
+              <button type="button" class="tab-btn" data-tab="explore">Explore<span class="diag-avail-dot hidden"></span></button>
+            </div>
+            <div class="spacer"></div>
+            <button type="button" id="close-split-btn" class="btn small" title="Close split pane">✕</button>
           </div>
+          <div class="pane-toolbar" id="pane-toolbar-1"></div>
+          <div class="pane-body" id="pane-body-1"></div>
         </div>
+      </section>
+    </div>
 
-        <div id="tab-inspector" class="tab-pane">
-          <div id="insp-header" class="insp-header">Iron (Fe, Z = 26)</div>
-          <div class="table-scroll">
-            <table id="insp-table" class="data-table">
-              <thead>
-                <tr>
-                  <th>Category</th>
-                  <th>Property</th>
-                  <th class="num">Value</th>
-                </tr>
-              </thead>
-              <tbody id="insp-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. Status Bar -->
+    <!-- 4. Status Bar -->
     <footer class="status-bar">
       <span id="status-text">Ready</span>
       <span id="status-meta" class="status-meta"></span>
     </footer>
+  </div>
+
+  <!-- Value Range / Category Filter Popover (fixed-positioned so preset-bar never clips it) -->
+  <div id="flt-val-popover" class="plot-pop hidden" style="position:fixed;width:255px;z-index:80" role="dialog" aria-label="Filter by Value">
+    <div id="flt-val-num-wrap">
+      <div class="pop-label" id="flt-val-title" style="margin-bottom:6px">Filter by Value</div>
+      <div class="pop-row" style="margin-bottom:6px">
+        <span class="pop-label">Min</span>
+        <input type="number" step="any" id="flt-val-min" class="input small" style="width:155px" placeholder="Any" />
+      </div>
+      <div class="pop-row">
+        <span class="pop-label">Max</span>
+        <input type="number" step="any" id="flt-val-max" class="input small" style="width:155px" placeholder="Any" />
+      </div>
+    </div>
+    <div id="flt-val-cat-wrap" class="hidden">
+      <div class="pop-row">
+        <span class="pop-label">Value</span>
+        <select id="flt-val-cat" class="select pop-select"></select>
+      </div>
+    </div>
+    <div class="pop-divider"></div>
+    <div class="pop-row">
+      <button type="button" id="flt-val-clear" class="btn small">Clear Value</button>
+      <button type="button" id="flt-val-done" class="btn small primary">Done</button>
+    </div>
+  </div>
+
+  <!-- Unified Tabbed Export Modal -->
+  <div id="export-img-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Export Options">
+    <div class="modal-card export-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="exp-modal-title">Export</h2>
+          <p id="exp-modal-subtitle" class="modal-subtitle">Choose format and options</p>
+        </div>
+        <button type="button" id="exp-close-btn" class="btn small">Close</button>
+      </div>
+      <div id="exp-tabs-bar" class="exp-tabs-bar"></div>
+      <div class="exp-form">
+        <div id="exp-img-opts" class="exp-opts-group">
+          <div class="pop-row">
+            <label class="pop-label" for="exp-bg-select">Background</label>
+            <div class="ctrl-group">
+              <select id="exp-bg-select" class="select pop-select">
+                <option value="theme">Current Theme</option>
+                <option value="transparent">Transparent</option>
+                <option value="white">White (#FFFFFF)</option>
+                <option value="dark">Dark (#0B1220)</option>
+                <option value="custom">Custom Color…</option>
+              </select>
+              <input type="color" id="exp-bg-custom" class="exp-color-input hidden" value="#ffffff" aria-label="Custom background color" />
+            </div>
+          </div>
+          <div class="pop-row" id="exp-res-row">
+            <span class="pop-label">Resolution</span>
+            <div class="ctrl-group">
+              <div class="segmented small" id="exp-scale-group">
+                <button type="button" class="seg-btn" data-scale="1">1×</button>
+                <button type="button" class="seg-btn active" data-scale="2">2×</button>
+                <button type="button" class="seg-btn" data-scale="3">3×</button>
+              </div>
+              <span id="exp-dims-lbl" class="exp-dims-lbl">2400 × 1360 px</span>
+            </div>
+          </div>
+        </div>
+        <div id="exp-data-info" class="exp-data-info hidden"></div>
+        <div class="pop-divider"></div>
+        <div class="exp-actions">
+          <button type="button" id="exp-copy-btn" class="btn hidden">Copy to Clipboard</button>
+          <div class="spacer"></div>
+          <button type="button" id="exp-cancel-btn" class="btn">Cancel</button>
+          <button type="button" id="exp-confirm-btn" class="btn primary">⤓ Download</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Built-in Themes & Colormaps Gallery Modal -->
+  <div id="packs-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Themes & Colormaps Gallery">
+    <div class="modal-card gallery-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Themes &amp; Colormaps Gallery</h2>
+          <p class="modal-subtitle">Preview any theme or scientific colormap live — click <strong>Add</strong> to include it in your dropdowns</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="packs-close-btn" class="btn small">Close</button>
+        </div>
+      </div>
+      <div class="gallery-toolbar">
+        <div class="segmented small" id="gallery-tab-group">
+          <button type="button" class="seg-btn active" data-gtab="themes">Themes</button>
+          <button type="button" class="seg-btn" data-gtab="colormaps">Colormaps</button>
+        </div>
+        <input type="text" id="gallery-search" class="input small" placeholder="Search themes or maps..." />
+      </div>
+      <div id="packs-status" class="gallery-status"></div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </div>
+  </div>
+
+  <!-- Table Column Picker Modal -->
+  <div id="cols-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Select Table Columns">
+    <div class="modal-card cols-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Table Columns</h2>
+          <p class="modal-subtitle">Choose which properties appear in the Comparison Table</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="cols-default-btn" class="btn small">Reset Default</button>
+          <button type="button" id="cols-close-btn" class="btn small">Done</button>
+        </div>
+      </div>
+      <div id="cols-modal-body" class="cols-grid"></div>
+    </div>
+  </div>
+
+  <!-- Expanded Diagram Modal -->
+  <div id="diag-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Expanded Diagram">
+    <div class="modal-card diag-modal-card">
+      <div class="modal-header">
+        <h2 id="diag-modal-title">Diagram</h2>
+        <button type="button" id="close-diag-modal-btn" class="btn small">Close</button>
+      </div>
+      <div id="diag-modal-body" class="diag-modal-body"></div>
+    </div>
   </div>
 
   <!-- References & Sources Modal -->

@@ -21,7 +21,12 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "inspectedZ": 26,
     "sortMode": "value",   # "value" | "z"
     "themeMode": "auto",   # "auto" | "light" | "dark"
-    "activeTab": "table",  # "table" | "inspector"
+    "activeTab": "inspector",  # "inspector" | "plots" | "table" | "explore"
+    "splitOpen": False,
+    "splitTab": "plots",
+    "dockPosition": "bottom",  # "bottom" | "right"
+    "panelSize": 270,
+    "tableCols": None,
     "windowWidth": 1360,
     "windowHeight": 880,
 }
