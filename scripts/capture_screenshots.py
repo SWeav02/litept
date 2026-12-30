@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Capture authentic, high-resolution screenshots of LitePT's WebView UI using
+Capture authentic, high-resolution screenshots of PeriLens's WebView UI using
 headless Chromium/Chrome (no display server required).
 
 Usage:
@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from litept.webview_app import build_app_html  # noqa: E402
+from perilens.webview_app import build_app_html  # noqa: E402
 
 
 def _find_browser() -> str:

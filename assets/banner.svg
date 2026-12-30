@@ -38,7 +38,7 @@
 
   <!-- Title & Tagline -->
   <g font-family="Inter, Segoe UI, -apple-system, BlinkMacSystemFont, Noto Sans, sans-serif">
-    <text x="208" y="102" font-size="52" font-weight="800" letter-spacing="-1.2" fill="url(#titleGrad)">LitePT</text>
+    <text x="208" y="102" font-size="52" font-weight="800" letter-spacing="-1.2" fill="url(#titleGrad)">PeriLens</text>
     <text x="210" y="138" font-size="18.5" font-weight="500" fill="#94A3B8">Lightweight Periodic Table &amp; Solid-State Property Heatmap</text>
 
     <!-- Feature Pills -->
@@ -47,7 +47,7 @@
       <text x="57" y="17" text-anchor="middle" fill="#60A5FA">118 Elements</text>
 
       <rect x="124" y="0" width="122" height="26" rx="13" fill="#1E293B" stroke="#334155"/>
-      <text x="185" y="17" text-anchor="middle" fill="#34D399">65+ Properties</text>
+      <text x="185" y="17" text-anchor="middle" fill="#34D399">82 Properties</text>
 
       <rect x="256" y="0" width="120" height="26" rx="13" fill="#1E293B" stroke="#334155"/>
       <text x="316" y="17" text-anchor="middle" fill="#FBBF24">Offline &amp; Fast</text>

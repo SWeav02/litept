@@ -11,8 +11,8 @@ Security fixes and dataset corrections are provided for the latest `1.x` release
 
 ## Security Model
 
-- **Offline-first & zero telemetry**: LitePT bundles its full dataset locally and makes no network requests unless the user checks for updates (daily optional check on desktop, or manual click) or opens an external reference link.
-- **Verified updates**: The built-in updater only queries `api.github.com/repos/SWeav02/litept/releases/latest`, restricts downloads strictly to official GitHub release asset hosts, and verifies `SHA256SUMS.txt` before opening a downloaded installer.
+- **Offline-first & zero telemetry**: PeriLens bundles its full dataset locally and makes no network requests unless the user checks for updates (daily optional check on desktop, or manual click) or opens an external reference link.
+- **Verified updates**: The built-in updater only queries `api.github.com/repos/SWeav02/perilens/releases/latest`, restricts downloads strictly to official GitHub release asset hosts, and verifies `SHA256SUMS.txt` before opening a downloaded installer.
 
 ## Reporting a Vulnerability
 

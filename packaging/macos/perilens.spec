@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-PyInstaller spec for LitePT on macOS (.app bundle using native WKWebView via pywebview).
+PyInstaller spec for PeriLens on macOS (.app bundle using native WKWebView via pywebview).
 """
 
 import os
@@ -8,13 +8,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent.parent
-APP_VERSION = os.environ.get("LITEPT_VERSION", "1.0.0")
-ICNS_PATH = ROOT / "build" / "litept.icns"
+APP_VERSION = os.environ.get("PERILENS_VERSION", "1.0.0")
+ICNS_PATH = ROOT / "build" / "perilens.icns"
 
 sys.path.insert(0, str(ROOT / "scripts"))
 from build_web import compact_web_dir  # noqa: E402
 
-WEB_COMPACT = compact_web_dir(ROOT / "src" / "litept" / "web", ROOT / "build" / "web_compact")
+WEB_COMPACT = compact_web_dir(ROOT / "src" / "perilens" / "web", ROOT / "build" / "web_compact")
 
 EXCLUDES = [
     "PyQt6",
@@ -37,16 +37,16 @@ EXCLUDES = [
 ]
 
 a = Analysis(
-    [str(ROOT / "src" / "litept" / "__main__.py")],
+    [str(ROOT / "src" / "perilens" / "__main__.py")],
     pathex=[str(ROOT / "src")],
     binaries=[],
     datas=[
-        (str(ROOT / "src" / "litept" / "resources" / "elements.json.gz"), "litept/resources"),
-        (str(WEB_COMPACT / "index.html"), "litept/web"),
-        (str(WEB_COMPACT / "style.css"), "litept/web"),
-        (str(WEB_COMPACT / "diagrams.js"), "litept/web"),
-        (str(WEB_COMPACT / "app.js"), "litept/web"),
-        (str(ROOT / "assets" / "litept.png"), "assets"),
+        (str(ROOT / "src" / "perilens" / "resources" / "elements.json.gz"), "perilens/resources"),
+        (str(WEB_COMPACT / "index.html"), "perilens/web"),
+        (str(WEB_COMPACT / "style.css"), "perilens/web"),
+        (str(WEB_COMPACT / "diagrams.js"), "perilens/web"),
+        (str(WEB_COMPACT / "app.js"), "perilens/web"),
+        (str(ROOT / "assets" / "perilens.png"), "assets"),
     ],
     hiddenimports=[],
     hookspath=[],
@@ -64,13 +64,13 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name="LitePT",
+    name="PeriLens",
     debug=False,
     bootloader_ignore_signals=False,
     strip=True,
     upx=False,
     console=False,
-    icon=str(ICNS_PATH) if ICNS_PATH.is_file() else str(ROOT / "assets" / "litept.png"),
+    icon=str(ICNS_PATH) if ICNS_PATH.is_file() else str(ROOT / "assets" / "perilens.png"),
 )
 
 coll = COLLECT(
@@ -79,14 +79,14 @@ coll = COLLECT(
     a.datas,
     strip=True,
     upx=False,
-    name="LitePT",
+    name="PeriLens",
 )
 
 app = BUNDLE(
     coll,
-    name="LitePT.app",
-    icon=str(ICNS_PATH) if ICNS_PATH.is_file() else str(ROOT / "assets" / "litept.png"),
-    bundle_identifier="com.sweav02.litept",
+    name="PeriLens.app",
+    icon=str(ICNS_PATH) if ICNS_PATH.is_file() else str(ROOT / "assets" / "perilens.png"),
+    bundle_identifier="com.sweav02.perilens",
     version=APP_VERSION,
     info_plist={
         "NSHighResolutionCapable": True,

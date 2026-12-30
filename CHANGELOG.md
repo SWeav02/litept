@@ -1,9 +1,9 @@
 # Changelog
 
-All notable changes to **LitePT** are documented in this file.
+All notable changes to **PeriLens** are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-> **Release Notes Tip:** When tagging a release `vX.Y.Z`, the GitHub Release workflow automatically extracts the `## [X.Y.Z]` section below as the short release notes shown on GitHub Releases and inside LitePT's built-in updater.
+> **Release Notes Tip:** When tagging a release `vX.Y.Z`, the GitHub Release workflow automatically extracts the `## [X.Y.Z]` section below as the short release notes shown on GitHub Releases and inside PeriLens's built-in updater.
 
 ## [Unreleased]
 
@@ -23,7 +23,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 ### Changed
 - Pre-encoded `elements.json.gz` (Schema v5) in columnar JSON with embedded colormaps and citations, cutting dataset size and speeding up startup HTML assembly ~4×.
 - Added shared build-time CSS/JS/HTML compaction to all desktop packagers.
-- Removed unused legacy Python math/CSV helpers from `litept.data`.
+- Removed unused legacy Python math/CSV helpers from `perilens.data`.
 - Fixed `propBaseUnit()` so live unit conversion pills work cleanly on per-variant units (e.g., Mulliken EN in `eV`, lattice parameter `a` in `Å`), and added per-variant `signed` / `default_log` metadata.
 
 ### Fixed

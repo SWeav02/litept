@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Builds a lightweight Arch Linux (.pkg.tar.zst) package for LitePT.
+# Builds a lightweight Arch Linux (.pkg.tar.zst) package for PeriLens.
 # Must be run as a non-root user on Arch Linux (makepkg requirement).
-# Output: dist/litept-<version>-1-any.pkg.tar.zst
+# Output: dist/perilens-<version>-1-any.pkg.tar.zst
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-PKG_NAME="litept"
-VERSION="${1:-$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', (pathlib.Path('${ROOT_DIR}/src/litept/__init__.py')).read_text()).group(1))")}"
+PKG_NAME="perilens"
+VERSION="${1:-$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', (pathlib.Path('${ROOT_DIR}/src/perilens/__init__.py')).read_text()).group(1))")}"
 
 BUILD_DIR="${ROOT_DIR}/build/arch_stage"
 DIST_DIR="${ROOT_DIR}/dist"

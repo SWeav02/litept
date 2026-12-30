@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Build the static GitHub Pages bundle for LitePT (`site/index.html` + `site/favicon.svg`),
+Build the static GitHub Pages bundle for PeriLens (`site/index.html` + `site/favicon.svg`),
 or compact staged web assets for desktop packages (`--compact-dir <dir>`).
 
 Uses the exact same `build_app_html()` output as the desktop app so web and offline
@@ -85,7 +85,7 @@ def compact_web_dir(src_dir: Path, dst_dir: Path | None = None) -> Path:
 
 
 def build_site() -> None:
-    from litept.webview_app import build_app_html
+    from perilens.webview_app import build_app_html
 
     out_dir = ROOT / "site"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -93,7 +93,7 @@ def build_site() -> None:
     html = build_app_html(theme_override="auto")
     head_inject = (
         '  <link rel="icon" type="image/svg+xml" href="favicon.svg" />\n'
-        '  <meta name="description" content="LitePT — Lightweight Periodic Table & Solid-State Property Visualizer (118 elements, 82+ property groups, 15 interactive Explore models)" />\n'
+        '  <meta name="description" content="PeriLens — Lightweight Periodic Table & Solid-State Property Visualizer (118 elements, 82+ property groups, 15 interactive Explore models)" />\n'
         "</head>"
     )
     html = html.replace("</head>", head_inject, 1)
@@ -109,7 +109,7 @@ def build_site() -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build LitePT static web bundle or compact desktop web assets.")
+    parser = argparse.ArgumentParser(description="Build PeriLens static web bundle or compact desktop web assets.")
     parser.add_argument(
         "--compact-dir",
         type=Path,

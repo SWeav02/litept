@@ -1,14 +1,14 @@
-; Inno Setup script for LitePT (Windows x64)
+; Inno Setup script for PeriLens (Windows x64)
 ; Build via: iscc /DAppVersion=1.0.0 packaging\windows\installer.iss
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
 #endif
 
-#define AppName "LitePT"
+#define AppName "PeriLens"
 #define AppPublisher "SWeav02"
-#define AppURL "https://github.com/SWeav02/litept"
-#define AppExeName "litept.exe"
+#define AppURL "https://github.com/SWeav02/perilens"
+#define AppExeName "perilens.exe"
 
 [Setup]
 AppId={{8E2C6C4A-4A5B-4B7E-9B4C-7C91F2E4A10B}
@@ -24,8 +24,8 @@ DefaultGroupName={#AppName}
 AllowNoIcons=yes
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\dist
-OutputBaseFilename=litept-{#AppVersion}-windows-setup
-SetupIconFile=..\..\assets\litept.ico
+OutputBaseFilename=perilens-{#AppVersion}-windows-setup
+SetupIconFile=..\..\assets\perilens.ico
 UninstallDisplayIcon={app}\{#AppExeName}
 Compression=lzma2/ultra64
 SolidCompression=yes
@@ -42,7 +42,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "..\..\dist\litept\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\dist\perilens\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"

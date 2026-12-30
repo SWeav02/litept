@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Enrich and consolidate LitePT's compact embedded dataset (`elements.json.gz`).
+Enrich and consolidate PeriLens's compact embedded dataset (`elements.json.gz`).
 
 Tier 1 (from mendeleev's SQLite `elements.db`):
 - Phase transitions (melting, boiling, critical, triple point temperatures)
@@ -1570,7 +1570,7 @@ _NEUTRON_SCATTERING: Dict[str, Tuple[float, float]] = {
     "Pb": (9.405, 0.003), "Bi": (8.532, 0.008), "Th": (10.31, 0.0), "U": (8.417, 0.005),
 }
 
-# Quantitative NMR Parameters matching LitePT's exact stored nmr_isotope:
+# Quantitative NMR Parameters matching PeriLens's exact stored nmr_isotope:
 # (gamma_div_2pi_MHz_T, receptivity_Dc_vs_13C, quadrupole_moment_fm2_or_None) — Harris et al. (2001/2008) IUPAC; Pyykkö (2018)
 _NMR_PARAMS: Dict[str, Tuple[float, float, Optional[float]]] = {
     "H": (42.577, 5870.0, None), "He": (-32.434, 0.0034, None), "Li": (16.548, 1540.0, -4.01),
@@ -3945,9 +3945,9 @@ def _pack_elements_columnar(elements: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 def main() -> None:
     root = Path(__file__).resolve().parent.parent
-    default_out = root / "src" / "litept" / "resources" / "elements.json.gz"
+    default_out = root / "src" / "perilens" / "resources" / "elements.json.gz"
 
-    parser = argparse.ArgumentParser(description="Enrich/consolidate LitePT compact elements.json.gz")
+    parser = argparse.ArgumentParser(description="Enrich/consolidate PeriLens compact elements.json.gz")
     parser.add_argument("--in", dest="in_path", type=Path, default=default_out, help="Existing elements.json.gz")
     parser.add_argument("--db", type=Path, default=None, help="Optional mendeleev elements.db")
     parser.add_argument("--out", type=Path, default=default_out, help="Output elements.json.gz path")

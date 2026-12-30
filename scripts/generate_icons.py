@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Pure-Python deterministic generator for LitePT PNG and multi-resolution Windows ICO icons.
+Pure-Python deterministic generator for PeriLens PNG and multi-resolution Windows ICO icons.
 Zero external dependencies (uses only stdlib struct + zlib).
 """
 
@@ -90,8 +90,8 @@ def main() -> None:
     assets_dir = Path(__file__).resolve().parent.parent / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
 
-    png_path = assets_dir / "litept.png"
-    ico_path = assets_dir / "litept.ico"
+    png_path = assets_dir / "perilens.png"
+    ico_path = assets_dir / "perilens.ico"
 
     png_path.write_bytes(render_png(256))
     ico_path.write_bytes(build_ico())

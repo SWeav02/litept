@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "litept"
+name = "perilens"
 dynamic = ["version"]
 description = "Lightweight Periodic Table Elemental & Solid-State Property Heatmap Visualizer"
 readme = "README.md"
@@ -32,23 +32,23 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/SWeav02/litept"
-Repository = "https://github.com/SWeav02/litept"
-Issues = "https://github.com/SWeav02/litept/issues"
-Releases = "https://github.com/SWeav02/litept/releases"
+Homepage = "https://github.com/SWeav02/perilens"
+Repository = "https://github.com/SWeav02/perilens"
+Issues = "https://github.com/SWeav02/perilens/issues"
+Releases = "https://github.com/SWeav02/perilens/releases"
 
 [project.gui-scripts]
-litept = "litept.cli:main"
+perilens = "perilens.cli:main"
 
 [tool.setuptools.dynamic]
-version = { attr = "litept.__version__" }
+version = { attr = "perilens.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-"litept.resources" = ["elements.json.gz"]
-"litept.web" = ["index.html", "style.css", "diagrams.js", "app.js"]
+"perilens.resources" = ["elements.json.gz"]
+"perilens.web" = ["index.html", "style.css", "diagrams.js", "app.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

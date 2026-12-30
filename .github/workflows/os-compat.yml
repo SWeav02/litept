@@ -57,9 +57,9 @@ jobs:
           apt-get update
           apt-get install -y --no-install-recommends curl ca-certificates
           VER="${TAG#v}"
-          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept_${VER}_all.deb" -o /tmp/litept.deb
-          apt-get install -y /tmp/litept.deb
-          litept --self-test
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/perilens_${VER}_all.deb" -o /tmp/perilens.deb
+          apt-get install -y /tmp/perilens.deb
+          perilens --self-test
 
   verify-release-rpm:
     needs: check-latest-release
@@ -75,9 +75,9 @@ jobs:
         run: |
           dnf install -y curl
           VER="${TAG#v}"
-          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept-${VER}-1.noarch.rpm" -o /tmp/litept.rpm
-          dnf install -y /tmp/litept.rpm
-          litept --self-test
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/perilens-${VER}-1.noarch.rpm" -o /tmp/perilens.rpm
+          dnf install -y /tmp/perilens.rpm
+          perilens --self-test
 
   verify-release-arch:
     needs: check-latest-release
@@ -93,9 +93,9 @@ jobs:
         run: |
           pacman -Syu --noconfirm curl
           VER="${TAG#v}"
-          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/litept-${VER}-1-any.pkg.tar.zst" -o /tmp/litept.pkg.tar.zst
-          pacman -U --noconfirm /tmp/litept.pkg.tar.zst
-          litept --self-test
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/perilens-${VER}-1-any.pkg.tar.zst" -o /tmp/perilens.pkg.tar.zst
+          pacman -U --noconfirm /tmp/perilens.pkg.tar.zst
+          perilens --self-test
 
   evaluate-and-remediate:
     needs: [check-latest-release, verify-release-deb, verify-release-rpm, verify-release-arch]
@@ -125,16 +125,16 @@ jobs:
           echo "Release ${LATEST_TAG} failed OS check (deb=${DEB_OUTCOME}, rpm=${RPM_OUTCOME}, arch=${ARCH_OUTCOME}). Testing current main..."
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends python3-gi gir1.2-gtk-3.0 gir1.2-webkit2-4.1
-          if PYTHONPATH=src python3 -m litept --self-test; then
+          if PYTHONPATH=src python3 -m perilens --self-test; then
             echo "Current main passes self-test! Bumping patch version to ${NEXT_VER} for self-release."
             python3 -c "
           import pathlib, re
-          p = pathlib.Path('src/litept/__init__.py')
+          p = pathlib.Path('src/perilens/__init__.py')
           p.write_text(re.sub(r'__version__\s*=\s*\"[^\"]+\"', '__version__ = \"${NEXT_VER}\"', p.read_text()))
           "
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add src/litept/__init__.py
+            git add src/perilens/__init__.py
             git commit -m "chore(release): auto-bump to v${NEXT_VER} for OS compatibility"
             git tag "v${NEXT_VER}"
             git push origin HEAD:main "v${NEXT_VER}"

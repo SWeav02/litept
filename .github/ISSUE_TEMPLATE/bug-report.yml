@@ -1,5 +1,5 @@
 name: Bug Report
-description: Report a UI issue, packaging problem, or data discrepancy in LitePT.
+description: Report a UI issue, packaging problem, or data discrepancy in PeriLens.
 title: "[Bug]: "
 labels: ["bug"]
 body:

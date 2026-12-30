@@ -43,15 +43,15 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
 
 
 def get_settings_path() -> Path:
-    """Return the OS-appropriate config file path for LitePT."""
+    """Return the OS-appropriate config file path for PeriLens."""
     if sys.platform == "win32":
         base = Path(os.environ.get("APPDATA") or (Path.home() / "AppData" / "Roaming"))
-        return base / "LitePT" / "settings.json"
+        return base / "PeriLens" / "settings.json"
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / "LitePT" / "settings.json"
+        return Path.home() / "Library" / "Application Support" / "PeriLens" / "settings.json"
     xdg = os.environ.get("XDG_CONFIG_HOME")
     base = Path(xdg) if xdg else (Path.home() / ".config")
-    return base / "litept" / "settings.json"
+    return base / "perilens" / "settings.json"
 
 
 def load_settings(path: Path | None = None) -> Dict[str, Any]:

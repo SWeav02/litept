@@ -1,10 +1,10 @@
-Name:           litept
+Name:           perilens
 Version:        %{pkg_version}
 Release:        1%{?dist}
 Summary:        Lightweight Periodic Table Elemental & Solid-State Heatmap GUI
 
 License:        MIT
-URL:            https://github.com/SWeav02/litept
+URL:            https://github.com/SWeav02/perilens
 Source0:        %{name}-%{version}.tar.gz
 
 BuildArch:      noarch
@@ -28,24 +28,24 @@ Uses the OS-maintained WebKitGTK WebView with an embedded 36 KB dataset.
 
 %install
 mkdir -p %{buildroot}/usr/bin
-mkdir -p %{buildroot}/usr/share/litept
+mkdir -p %{buildroot}/usr/share/perilens
 mkdir -p %{buildroot}/usr/share/applications
 mkdir -p %{buildroot}/usr/share/icons/hicolor/scalable/apps
 mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
 
-cp -a src/litept %{buildroot}/usr/share/litept/litept
-python3 scripts/build_web.py --compact-dir %{buildroot}/usr/share/litept/litept/web
+cp -a src/perilens %{buildroot}/usr/share/perilens/perilens
+python3 scripts/build_web.py --compact-dir %{buildroot}/usr/share/perilens/perilens/web
 
-cat > %{buildroot}/usr/bin/litept << 'EOF'
+cat > %{buildroot}/usr/bin/perilens << 'EOF'
 #!/usr/bin/env bash
-export PYTHONPATH="/usr/share/litept${PYTHONPATH:+:$PYTHONPATH}"
-exec /usr/bin/python3 -m litept "$@"
+export PYTHONPATH="/usr/share/perilens${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m perilens "$@"
 EOF
-chmod 0755 %{buildroot}/usr/bin/litept
+chmod 0755 %{buildroot}/usr/bin/perilens
 
-install -m 0644 assets/logo.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/litept.svg
-install -m 0644 assets/litept.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/litept.png
-install -m 0644 packaging/linux/litept.desktop %{buildroot}/usr/share/applications/litept.desktop
+install -m 0644 assets/logo.svg %{buildroot}/usr/share/icons/hicolor/scalable/apps/perilens.svg
+install -m 0644 assets/perilens.png %{buildroot}/usr/share/icons/hicolor/256x256/apps/perilens.png
+install -m 0644 packaging/linux/perilens.desktop %{buildroot}/usr/share/applications/perilens.desktop
 
 %post
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
@@ -66,8 +66,8 @@ fi
 %files
 %license LICENSE
 %doc README.md
-/usr/bin/litept
-/usr/share/litept/
-/usr/share/applications/litept.desktop
-/usr/share/icons/hicolor/scalable/apps/litept.svg
-/usr/share/icons/hicolor/256x256/apps/litept.png
+/usr/bin/perilens
+/usr/share/perilens/
+/usr/share/applications/perilens.desktop
+/usr/share/icons/hicolor/scalable/apps/perilens.svg
+/usr/share/icons/hicolor/256x256/apps/perilens.png

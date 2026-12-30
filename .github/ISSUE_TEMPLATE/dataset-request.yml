@@ -1,12 +1,12 @@
 name: Request a Dataset / Property
-description: Suggest a new elemental, solid-state, spectroscopic, or structural property to include in LitePT.
+description: Suggest a new elemental, solid-state, spectroscopic, or structural property to include in PeriLens.
 title: "[Dataset]: "
 labels: ["dataset-request"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping make **LitePT** more complete! Please provide a reliable, citable scientific source so we can verify and attribute the values properly.
+        Thanks for helping make **PeriLens** more complete! Please provide a reliable, citable scientific source so we can verify and attribute the values properly.
 
   - type: input
     id: property_name

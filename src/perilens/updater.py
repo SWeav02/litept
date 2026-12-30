@@ -1,4 +1,4 @@
-"""OS-aware GitHub Releases update checker and downloader for LitePT."""
+"""OS-aware GitHub Releases update checker and downloader for PeriLens."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from litept import APP_NAME, __version__
+from perilens import APP_NAME, __version__
 
-REPO_SLUG = "SWeav02/litept"
+REPO_SLUG = "SWeav02/perilens"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO_SLUG}/releases/latest"
 RELEASES_PAGE_URL = f"https://github.com/{REPO_SLUG}/releases/latest"
 ALLOWED_DOWNLOAD_PREFIXES = (
@@ -223,7 +223,7 @@ def _choose_download_dir() -> Path:
     downloads = Path.home() / "Downloads"
     if downloads.is_dir() and os.access(downloads, os.W_OK):
         return downloads
-    fallback = Path(tempfile.gettempdir()) / "litept-updates"
+    fallback = Path(tempfile.gettempdir()) / "perilens-updates"
     fallback.mkdir(parents=True, exist_ok=True)
     return fallback
 

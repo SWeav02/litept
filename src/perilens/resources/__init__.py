@@ -1,0 +1,1 @@
+"""Embedded resources for PeriLens."""

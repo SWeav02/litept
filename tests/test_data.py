@@ -1,10 +1,10 @@
-"""Unit tests for LitePT embedded dataset integrity, columnar schema, and metadata."""
+"""Unit tests for PeriLens embedded dataset integrity, columnar schema, and metadata."""
 
 from __future__ import annotations
 
 import pytest
 
-from litept.data import load_element_database, load_embedded_payload
+from perilens.data import load_element_database, load_embedded_payload
 
 
 def test_load_embedded_database() -> None:

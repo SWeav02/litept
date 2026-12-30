@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=LitePT
+Name=PeriLens
 GenericName=Periodic Table Heatmap
 Comment=Lightweight elemental and solid-state property heatmap visualizer
-Exec=/usr/bin/litept
-Icon=litept
-StartupWMClass=litept
+Exec=/usr/bin/perilens
+Icon=perilens
+StartupWMClass=perilens
 Terminal=false
 Type=Application
 Categories=Science;Chemistry;Physics;Education;

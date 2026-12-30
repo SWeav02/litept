@@ -21,13 +21,13 @@ jobs:
           PYTHONPATH: src
         run: |
           pytest -v
-          python3 -m litept --self-test
+          python3 -m perilens --self-test
 
       - name: Verify Debian package build
         run: |
           chmod +x packaging/linux/build_deb.sh
           ./packaging/linux/build_deb.sh
-          dpkg-deb -I dist/litept_*_all.deb
+          dpkg-deb -I dist/perilens_*_all.deb
 
   test-windows:
     runs-on: windows-latest
@@ -46,7 +46,7 @@ jobs:
           PYTHONPATH: src
         run: |
           pytest -v
-          python -m litept --self-test
+          python -m perilens --self-test
 
   test-macos:
     runs-on: macos-latest
@@ -65,4 +65,4 @@ jobs:
           PYTHONPATH: src
         run: |
           pytest -v
-          python3 -m litept --self-test
+          python3 -m perilens --self-test

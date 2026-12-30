@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds a lightweight, noarch Fedora/RHEL (.rpm) package for LitePT.
-# Output: dist/litept-<version>-1.noarch.rpm
+# Builds a lightweight, noarch Fedora/RHEL (.rpm) package for PeriLens.
+# Output: dist/perilens-<version>-1.noarch.rpm
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-PKG_NAME="litept"
-VERSION="${1:-$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', (pathlib.Path('${ROOT_DIR}/src/litept/__init__.py')).read_text()).group(1))")}"
+PKG_NAME="perilens"
+VERSION="${1:-$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', (pathlib.Path('${ROOT_DIR}/src/perilens/__init__.py')).read_text()).group(1))")}"
 
 RPM_TOP="${ROOT_DIR}/build/rpmbuild"
 DIST_DIR="${ROOT_DIR}/dist"
@@ -28,12 +28,12 @@ find "${TAR_STAGE}" -type f -name "*.pyc" -delete
 tar -C "${RPM_TOP}/SOURCES" -czf "${RPM_TOP}/SOURCES/${PKG_NAME}-${VERSION}.tar.gz" "${PKG_NAME}-${VERSION}"
 rm -rf "${TAR_STAGE}"
 
-cp "${SCRIPT_DIR}/litept.spec" "${RPM_TOP}/SPECS/litept.spec"
+cp "${SCRIPT_DIR}/perilens.spec" "${RPM_TOP}/SPECS/perilens.spec"
 
 rpmbuild -bb \
     --define "_topdir ${RPM_TOP}" \
     --define "pkg_version ${VERSION}" \
-    "${RPM_TOP}/SPECS/litept.spec"
+    "${RPM_TOP}/SPECS/perilens.spec"
 
 cp "${RPM_TOP}/RPMS/noarch/${PKG_NAME}-${VERSION}-1"*.noarch.rpm "${DIST_DIR}/"
 rm -rf "${RPM_TOP}"

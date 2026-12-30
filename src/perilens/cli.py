@@ -1,4 +1,4 @@
-"""Command-line entry point and headless self-test runner for LitePT."""
+"""Command-line entry point and headless self-test runner for PeriLens."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ import tempfile
 from pathlib import Path
 from typing import Optional, Sequence
 
-from litept import APP_ID, APP_NAME, __version__
-from litept.data import load_element_database, load_embedded_payload
-from litept.settings import load_settings, save_settings
-from litept.webview_app import build_app_html, launch_app, verify_native_backend
+from perilens import APP_ID, APP_NAME, __version__
+from perilens.data import load_element_database, load_embedded_payload
+from perilens.settings import load_settings, save_settings
+from perilens.webview_app import build_app_html, launch_app, verify_native_backend
 
 
 def _run_self_test() -> int:
@@ -43,19 +43,19 @@ def _run_self_test() -> int:
 
     # Verify self-contained WebView HTML assembly
     html = build_app_html(theme_override="dark")
-    assert "window.__LITEPT_BOOTSTRAP__" in html and "Fm-3m (225)" in html, "HTML bootstrap injection failed"
+    assert "window.__PERILENS_BOOTSTRAP__" in html and "Fm-3m (225)" in html, "HTML bootstrap injection failed"
 
     # Verify native OS WebView bindings
     backend = verify_native_backend()
 
-    print(f"LitePT v{__version__} self-test PASSED ({len(elements)} elements, {len(properties)} properties, backend: {backend})")
+    print(f"PeriLens v{__version__} self-test PASSED ({len(elements)} elements, {len(properties)} properties, backend: {backend})")
     return 0
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
     parser = argparse.ArgumentParser(
         prog=APP_ID,
-        description="LitePT — Lightweight Periodic Table Elemental & Solid-State Heatmap Visualizer",
+        description="PeriLens — Lightweight Periodic Table Elemental & Solid-State Heatmap Visualizer",
     )
     parser.add_argument("--version", action="version", version=f"{APP_NAME} {__version__}")
     parser.add_argument(
@@ -77,7 +77,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
     args = parser.parse_args(argv)
 
     if args.check_update:
-        from litept.updater import check_for_updates
+        from perilens.updater import check_for_updates
 
         info = check_for_updates()
         if not info.get("ok"):
@@ -98,7 +98,7 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         try:
             sys.exit(_run_self_test())
         except Exception as exc:
-            print(f"LitePT self-test FAILED: {exc}", file=sys.stderr)
+            print(f"PeriLens self-test FAILED: {exc}", file=sys.stderr)
             sys.exit(1)
 
     sys.exit(launch_app(theme_override=args.theme))

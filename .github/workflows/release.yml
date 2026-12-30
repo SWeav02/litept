@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g. 1.0.1). Leave blank to use src/litept/__init__.py."
+        description: "Release version (e.g. 1.0.1). Leave blank to use src/perilens/__init__.py."
         required: false
         default: ""
   workflow_call:
@@ -37,7 +37,7 @@ jobs:
           elif [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER="$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('src/litept/__init__.py').read_text()).group(1))")"
+            VER="$(python3 -c "import re, pathlib; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('src/perilens/__init__.py').read_text()).group(1))")"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           echo "tag=v${VER}" >> "$GITHUB_OUTPUT"
@@ -63,14 +63,14 @@ jobs:
 
       - name: Install & smoke-test .deb package
         run: |
-          apt-get install -y ./dist/litept_${{ needs.resolve-version.outputs.version }}_all.deb
-          litept --version
-          litept --self-test
+          apt-get install -y ./dist/perilens_${{ needs.resolve-version.outputs.version }}_all.deb
+          perilens --version
+          perilens --self-test
 
       - uses: actions/upload-artifact@v7
         with:
           name: asset-deb
-          path: dist/litept_*_all.deb
+          path: dist/perilens_*_all.deb
 
   build-rpm:
     needs: resolve-version
@@ -88,19 +88,19 @@ jobs:
         run: |
           chmod +x packaging/linux/build_rpm.sh
           ./packaging/linux/build_rpm.sh "${{ needs.resolve-version.outputs.version }}"
-          mv dist/litept-${{ needs.resolve-version.outputs.version }}-1*.noarch.rpm \
-             dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
+          mv dist/perilens-${{ needs.resolve-version.outputs.version }}-1*.noarch.rpm \
+             dist/perilens-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
 
       - name: Install & smoke-test .rpm package
         run: |
-          dnf install -y ./dist/litept-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
-          litept --version
-          litept --self-test
+          dnf install -y ./dist/perilens-${{ needs.resolve-version.outputs.version }}-1.noarch.rpm
+          perilens --version
+          perilens --self-test
 
       - uses: actions/upload-artifact@v7
         with:
           name: asset-rpm
-          path: dist/litept-*.noarch.rpm
+          path: dist/perilens-*.noarch.rpm
 
   build-arch:
     needs: resolve-version
@@ -123,14 +123,14 @@ jobs:
 
       - name: Install & smoke-test Arch package
         run: |
-          pacman -U --noconfirm ./dist/litept-${{ needs.resolve-version.outputs.version }}-1-any.pkg.tar.zst
-          litept --version
-          litept --self-test
+          pacman -U --noconfirm ./dist/perilens-${{ needs.resolve-version.outputs.version }}-1-any.pkg.tar.zst
+          perilens --version
+          perilens --self-test
 
       - uses: actions/upload-artifact@v7
         with:
           name: asset-arch
-          path: dist/litept-*-any.pkg.tar.zst
+          path: dist/perilens-*-any.pkg.tar.zst
 
   build-windows:
     needs: resolve-version
@@ -146,20 +146,20 @@ jobs:
         run: python -m pip install --upgrade pywebview pyinstaller
 
       - name: Bundle application with PyInstaller
-        run: pyinstaller --noconfirm packaging/windows/litept.spec
+        run: pyinstaller --noconfirm packaging/windows/perilens.spec
 
       - name: Smoke-test bundled Windows executable
-        run: .\dist\litept\litept.exe --self-test
+        run: .\dist\perilens\perilens.exe --self-test
 
       - name: Build Windows installer with Inno Setup
         run: |
           iscc /DAppVersion=${{ needs.resolve-version.outputs.version }} packaging\windows\installer.iss
-          dir dist\litept-*-windows-setup.exe
+          dir dist\perilens-*-windows-setup.exe
 
       - uses: actions/upload-artifact@v7
         with:
           name: asset-windows
-          path: dist/litept-*-windows-setup.exe
+          path: dist/perilens-*-windows-setup.exe
 
   build-macos:
     needs: resolve-version
@@ -182,7 +182,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: asset-macos
-          path: dist/litept-*-macos.dmg
+          path: dist/perilens-*-macos.dmg
 
   publish-release:
     needs: [resolve-version, build-deb, build-rpm, build-arch, build-windows, build-macos]
@@ -235,10 +235,10 @@ jobs:
             fi
           elif [[ -s release-notes.md ]]; then
             gh release create "$TAG" release-assets/* \
-              --title "LitePT v${VERSION}" \
+              --title "PeriLens v${VERSION}" \
               --notes-file release-notes.md
           else
             gh release create "$TAG" release-assets/* \
-              --title "LitePT v${VERSION}" \
+              --title "PeriLens v${VERSION}" \
               --generate-notes
           fi

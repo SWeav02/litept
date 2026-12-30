@@ -1,5 +1,5 @@
 """
-Native System WebView shell for LitePT.
+Native System WebView shell for PeriLens.
 
 - Linux (Debian/Ubuntu/Fedora): Uses pre-installed GTK 3 + WebKitGTK 4.1 (`python3-gi`).
 - Windows 10/11: Uses pre-installed Microsoft Edge WebView2 via `pywebview`.
@@ -14,10 +14,10 @@ import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from litept import APP_ID, APP_TITLE, __version__
-from litept.data import read_embedded_payload_json
-from litept.settings import DEFAULT_SETTINGS, load_settings, save_settings
-from litept.updater import check_for_updates, detect_platform_package, download_and_launch_update
+from perilens import APP_ID, APP_TITLE, __version__
+from perilens.data import read_embedded_payload_json
+from perilens.settings import DEFAULT_SETTINGS, load_settings, save_settings
+from perilens.updater import check_for_updates, detect_platform_package, download_and_launch_update
 
 MIN_WINDOW_SIZE = (980, 640)
 
@@ -47,10 +47,10 @@ def _clamped_window_size(settings: Dict[str, Any]) -> tuple[int, int]:
 def _read_web_asset(filename: str) -> str:
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
-        candidate = Path(meipass) / "litept" / "web" / filename
+        candidate = Path(meipass) / "perilens" / "web" / filename
         if candidate.is_file():
             return candidate.read_text(encoding="utf-8")
-    return pkg_resources.files("litept.web").joinpath(filename).read_text(encoding="utf-8")
+    return pkg_resources.files("perilens.web").joinpath(filename).read_text(encoding="utf-8")
 
 
 def _find_icon_path() -> Optional[Path]:
@@ -143,9 +143,9 @@ def build_app_html(
 
     return (
         html_tpl
-        .replace("/*__LITEPT_CSS__*/", css)
-        .replace("/*__LITEPT_BOOTSTRAP__*/", f"window.__LITEPT_BOOTSTRAP__ = Object.assign({raw_data_json},{meta_json});")
-        .replace("/*__LITEPT_JS__*/", diagrams_js + "\n" + js)
+        .replace("/*__PERILENS_CSS__*/", css)
+        .replace("/*__PERILENS_BOOTSTRAP__*/", f"window.__PERILENS_BOOTSTRAP__ = Object.assign({raw_data_json},{meta_json});")
+        .replace("/*__PERILENS_JS__*/", diagrams_js + "\n" + js)
     )
 
 
@@ -158,7 +158,7 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
     from gi.repository import Gdk, GLib, Gtk, WebKit2  # type: ignore[import-untyped]
 
     GLib.set_prgname(APP_ID)
-    GLib.set_application_name("LitePT")
+    GLib.set_application_name("PeriLens")
 
     gtk_settings = Gtk.Settings.get_default()
     if gtk_settings is not None:
@@ -181,7 +181,7 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             pass
 
     ucm = WebKit2.UserContentManager()
-    ucm.register_script_message_handler("litept")
+    ucm.register_script_message_handler("perilens")
 
     webview_holder: Dict[str, Any] = {}
 
@@ -224,7 +224,7 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
                 Gtk.STOCK_SAVE, Gtk.ResponseType.OK,
             )
             dialog.set_do_overwrite_confirmation(True)
-            dialog.set_current_name(str(msg.get("filename", "litept_export.csv")))
+            dialog.set_current_name(str(msg.get("filename", "perilens_export.csv")))
             resp = dialog.run()
             if resp == Gtk.ResponseType.OK:
                 dest = dialog.get_filename()
@@ -237,7 +237,7 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             def _worker_check() -> None:
                 res = check_for_updates()
                 payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
-                _eval_js_linux(f"window.__liteptUpdateResult && window.__liteptUpdateResult({payload});")
+                _eval_js_linux(f"window.__perilensUpdateResult && window.__perilensUpdateResult({payload});")
             threading.Thread(target=_worker_check, daemon=True).start()
         elif action == "install_update":
             url = str(msg.get("url", ""))
@@ -246,10 +246,10 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             def _worker_install() -> None:
                 res = download_and_launch_update(url, filename, str(sha256) if sha256 else None)
                 payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
-                _eval_js_linux(f"window.__liteptInstallResult && window.__liteptInstallResult({payload});")
+                _eval_js_linux(f"window.__perilensInstallResult && window.__perilensInstallResult({payload});")
             threading.Thread(target=_worker_install, daemon=True).start()
 
-    ucm.connect("script-message-received::litept", on_js_message)
+    ucm.connect("script-message-received::perilens", on_js_message)
 
     webview = WebKit2.WebView.new_with_user_content_manager(ucm)
     webview_holder["webview"] = webview
@@ -267,7 +267,7 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
     # Suppress default browser context menu for native app feel
     webview.connect("context-menu", lambda *_args: True)
 
-    webview.load_html(html, "litept://app/")
+    webview.load_html(html, "perilens://app/")
     win.add(webview)
 
     def on_delete(_widget: Any, _event: Any) -> bool:
@@ -333,7 +333,7 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
                 win = window_holder.get("win")
                 if win:
                     payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
-                    win.evaluate_js(f"window.__liteptUpdateResult && window.__liteptUpdateResult({payload});")
+                    win.evaluate_js(f"window.__perilensUpdateResult && window.__perilensUpdateResult({payload});")
             threading.Thread(target=_worker, daemon=True).start()
 
         def install_update(self, url: str, filename: str, sha256: str = "") -> None:
@@ -342,7 +342,7 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
                 win = window_holder.get("win")
                 if win:
                     payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
-                    win.evaluate_js(f"window.__liteptInstallResult && window.__liteptInstallResult({payload});")
+                    win.evaluate_js(f"window.__perilensInstallResult && window.__perilensInstallResult({payload});")
             threading.Thread(target=_worker, daemon=True).start()
 
     api = BridgeApi()
@@ -389,7 +389,7 @@ def verify_native_backend() -> str:
 
 
 def launch_app(theme_override: Optional[str] = None) -> int:
-    """Launch LitePT using the native OS WebView."""
+    """Launch PeriLens using the native OS WebView."""
     settings = load_settings()
     if theme_override and theme_override in ("auto", "light", "dark"):
         settings["themeMode"] = theme_override

@@ -1,4 +1,4 @@
-"""Embedded elemental dataset loader for LitePT."""
+"""Embedded elemental dataset loader for PeriLens."""
 
 from __future__ import annotations
 
@@ -14,11 +14,11 @@ def _read_embedded_payload() -> bytes:
     """Read the bundled elements.json.gz from package resources or PyInstaller bundle."""
     meipass = getattr(sys, "_MEIPASS", None)
     if meipass:
-        candidate = Path(meipass) / "litept" / "resources" / "elements.json.gz"
+        candidate = Path(meipass) / "perilens" / "resources" / "elements.json.gz"
         if candidate.is_file():
             return candidate.read_bytes()
 
-    res_file = pkg_resources.files("litept.resources").joinpath("elements.json.gz")
+    res_file = pkg_resources.files("perilens.resources").joinpath("elements.json.gz")
     return res_file.read_bytes()
 
 

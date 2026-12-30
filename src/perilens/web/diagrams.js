@@ -1,5 +1,5 @@
-/* Pure-SVG Elemental Thermodynamics & Analytical Diagrams Engine for LitePT */
-window.LitePTDiagrams = (() => {
+/* Pure-SVG Elemental Thermodynamics & Analytical Diagrams Engine for PeriLens */
+window.PeriLensDiagrams = (() => {
   "use strict";
 
   const PALETTE = ["#3B82F6", "#F59E0B", "#10B981", "#EF4444", "#A855F7", "#06B6D4"];
