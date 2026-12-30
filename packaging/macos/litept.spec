@@ -4,11 +4,17 @@ PyInstaller spec for LitePT on macOS (.app bundle using native WKWebView via pyw
 """
 
 import os
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).resolve().parent.parent
 APP_VERSION = os.environ.get("LITEPT_VERSION", "1.0.0")
 ICNS_PATH = ROOT / "build" / "litept.icns"
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from build_web import compact_web_dir  # noqa: E402
+
+WEB_COMPACT = compact_web_dir(ROOT / "src" / "litept" / "web", ROOT / "build" / "web_compact")
 
 EXCLUDES = [
     "PyQt6",
@@ -17,6 +23,7 @@ EXCLUDES = [
     "_tkinter",
     "sqlite3",
     "_sqlite3",
+    "csv",
     "unittest",
     "pydoc",
     "doctest",
@@ -35,10 +42,10 @@ a = Analysis(
     binaries=[],
     datas=[
         (str(ROOT / "src" / "litept" / "resources" / "elements.json.gz"), "litept/resources"),
-        (str(ROOT / "src" / "litept" / "web" / "index.html"), "litept/web"),
-        (str(ROOT / "src" / "litept" / "web" / "style.css"), "litept/web"),
-        (str(ROOT / "src" / "litept" / "web" / "diagrams.js"), "litept/web"),
-        (str(ROOT / "src" / "litept" / "web" / "app.js"), "litept/web"),
+        (str(WEB_COMPACT / "index.html"), "litept/web"),
+        (str(WEB_COMPACT / "style.css"), "litept/web"),
+        (str(WEB_COMPACT / "diagrams.js"), "litept/web"),
+        (str(WEB_COMPACT / "app.js"), "litept/web"),
         (str(ROOT / "assets" / "litept.png"), "assets"),
     ],
     hiddenimports=[],

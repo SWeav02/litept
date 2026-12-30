@@ -50,6 +50,7 @@
               <div class="segmented small settings-tabs" id="settings-tab-group">
                 <button type="button" class="seg-btn active" data-stab="display">Display</button>
                 <button type="button" class="seg-btn" data-stab="units">Units</button>
+                <button type="button" class="seg-btn" data-stab="prefs">Prefs</button>
                 <button type="button" class="seg-btn" data-stab="shortcuts">Shortcuts</button>
               </div>
 
@@ -118,15 +119,6 @@
                 <div class="pop-divider"></div>
 
                 <div class="pop-row">
-                  <label class="pop-label" for="theme-select">Theme</label>
-                  <select id="theme-select" class="select pop-select">
-                    <option value="auto">Auto (OS)</option>
-                    <option value="light">Light</option>
-                    <option value="dark">Dark</option>
-                  </select>
-                </div>
-
-                <div class="pop-row">
                   <span class="pop-label">Gallery</span>
                   <button type="button" id="online-packs-btn" class="btn small">Browse Themes &amp; Maps…</button>
                 </div>
@@ -170,6 +162,80 @@
                     <button type="button" class="seg-btn" data-dunit="A">Å</button>
                     <button type="button" class="seg-btn" data-dunit="nm">nm</button>
                   </div>
+                </div>
+              </div>
+
+              <div class="settings-tab-pane hidden" data-stpane="prefs">
+                <div class="pop-row" title="Application color theme">
+                  <label class="pop-label" for="theme-select">Theme</label>
+                  <select id="theme-select" class="select pop-select">
+                    <option value="auto">Auto (OS)</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </div>
+
+                <div class="pop-row" title="Interface font family across tables, inspector, and controls">
+                  <label class="pop-label" for="font-family-select">Font</label>
+                  <select id="font-family-select" class="select pop-select">
+                    <option value="system">System Default</option>
+                    <option value="sans">Geometric Sans</option>
+                    <option value="serif">Classic Serif</option>
+                    <option value="mono">Monospace</option>
+                  </select>
+                </div>
+
+                <div class="pop-row" title="Safe, layout-bounded UI text size">
+                  <span class="pop-label">Text Size</span>
+                  <div class="segmented small" id="font-scale-group">
+                    <button type="button" class="seg-btn" data-fscale="compact">Compact</button>
+                    <button type="button" class="seg-btn active" data-fscale="normal">Normal</button>
+                    <button type="button" class="seg-btn" data-fscale="large">Large</button>
+                    <button type="button" class="seg-btn" data-fscale="xlarge">XL</button>
+                  </div>
+                </div>
+
+                <div class="pop-row" title="Significant digits shown for numeric property values">
+                  <span class="pop-label">Precision</span>
+                  <div class="segmented small" id="precision-group">
+                    <button type="button" class="seg-btn active" data-prec="auto">Auto</button>
+                    <button type="button" class="seg-btn" data-prec="2">2 sig</button>
+                    <button type="button" class="seg-btn" data-prec="3">3 sig</button>
+                    <button type="button" class="seg-btn" data-prec="4">4 sig</button>
+                  </div>
+                </div>
+
+                <div class="pop-divider"></div>
+
+                <div class="pop-row" title="Stronger borders and outlines for projectors or low-vision readability">
+                  <span class="pop-label">Contrast</span>
+                  <label class="chk-label">
+                    <input type="checkbox" id="high-contrast-chk" />
+                    <span>High-contrast borders</span>
+                  </label>
+                </div>
+
+                <div class="pop-row" title="Disable UI animations and hover transitions">
+                  <span class="pop-label">Motion</span>
+                  <label class="chk-label">
+                    <input type="checkbox" id="reduced-motion-chk" />
+                    <span>Reduce motion</span>
+                  </label>
+                </div>
+
+                <div class="pop-row" id="prefs-auto-update-row" title="Check GitHub Releases once per day on startup">
+                  <span class="pop-label">Updates</span>
+                  <label class="chk-label">
+                    <input type="checkbox" id="prefs-auto-update-chk" checked />
+                    <span>Auto-check daily</span>
+                  </label>
+                </div>
+
+                <div class="pop-divider"></div>
+
+                <div class="pop-row">
+                  <span class="pop-label">Defaults</span>
+                  <button type="button" id="reset-all-settings-btn" class="btn small">Reset All Settings</button>
                 </div>
               </div>
 
@@ -264,7 +330,12 @@
     <!-- 3. Status Bar -->
     <footer class="status-bar">
       <span id="status-text">Ready</span>
-      <button type="button" id="status-shortcuts-btn" class="status-shortcuts" title="View &amp; customize keyboard shortcuts">Click / Drag: Select · / Search · Ctrl+J Panel · ? Shortcuts</button>
+      <div class="status-right">
+        <button type="button" id="status-shortcuts-btn" class="status-shortcuts" title="View &amp; customize keyboard shortcuts">Click / Drag: Select · / Search · Ctrl+J Panel · ? Shortcuts</button>
+        <button type="button" id="updates-btn" class="status-shortcuts status-ver-btn" title="About LitePT &amp; Check for Updates">
+          <span id="updates-ver-label">v1.0.0</span><span id="updates-dot" class="update-dot hidden"></span>
+        </button>
+      </div>
     </footer>
   </div>
 
@@ -461,6 +532,23 @@
         </div>
       </div>
       <div id="shortcuts-body" class="shortcuts-body"></div>
+    </div>
+  </div>
+
+  <!-- About & Software Updates Modal -->
+  <div id="updates-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="updates-title">
+    <div class="modal-card updates-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2 id="updates-title">About LitePT &amp; Updates</h2>
+          <p id="updates-subtitle" class="modal-subtitle">Version &amp; release updates</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="updates-check-btn" class="btn small">Check Now</button>
+          <button type="button" id="close-updates-btn" class="btn small">Close</button>
+        </div>
+      </div>
+      <div id="updates-body" class="modal-body"></div>
     </div>
   </div>
 

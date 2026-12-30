@@ -7,17 +7,17 @@ Native System WebView shell for LitePT.
 
 from __future__ import annotations
 
-import base64
 import importlib.resources as pkg_resources
 import json
 import sys
-import webbrowser
+import threading
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 from litept import APP_ID, APP_TITLE, __version__
-from litept.data import COLORMAP_STOPS, DATA_REFERENCES, PROPERTY_SOURCE_MAP, load_element_database
+from litept.data import read_embedded_payload_json
 from litept.settings import DEFAULT_SETTINGS, load_settings, save_settings
+from litept.updater import check_for_updates, detect_platform_package, download_and_launch_update
 
 MIN_WINDOW_SIZE = (980, 640)
 
@@ -25,6 +25,7 @@ MIN_WINDOW_SIZE = (980, 640)
 def _write_export_file(dest: str, content: str, encoding: str = "utf-8") -> None:
     path = Path(dest)
     if encoding == "base64":
+        import base64
         path.write_bytes(base64.b64decode(content))
     else:
         path.write_text(content, encoding="utf-8")
@@ -32,6 +33,7 @@ def _write_export_file(dest: str, content: str, encoding: str = "utf-8") -> None
 
 def _open_external_url(url: str) -> None:
     if url.startswith(("https://", "http://")):
+        import webbrowser
         webbrowser.open(url)
 
 
@@ -105,35 +107,24 @@ def build_app_html(
     settings: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Assemble a self-contained offline HTML document with embedded CSS, JS, and dataset."""
-    elements, properties = load_element_database()
     cfg = dict(settings) if settings is not None else load_settings()
     if settings_override:
         cfg.update(settings_override)
     if theme_override and theme_override in ("auto", "light", "dark"):
         cfg["themeMode"] = theme_override
 
-    # Columnar encoding for elements cuts ~141 KB of repeated JSON keys
-    elem_cols: list[str] = []
-    col_seen: set[str] = set()
-    for e in elements:
-        for k in e:
-            if k not in col_seen:
-                col_seen.add(k)
-                elem_cols.append(k)
-    elem_rows = [[e.get(k) for k in elem_cols] for e in elements]
-
-    bootstrap = {
-        "version": __version__,
-        "elements": {"c": elem_cols, "r": elem_rows},
-        "properties": properties,
-        "colormaps": COLORMAP_STOPS,
-        "references": DATA_REFERENCES,
-        "propertySources": PROPERTY_SOURCE_MAP,
-        "settings": cfg,
-        "platform": sys.platform,
-    }
-    # Escape </script> defensively
-    boot_json = json.dumps(bootstrap, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
+    # Splice pre-encoded columnar dataset JSON directly (avoids parse + re-serialize on launch)
+    raw_data_json = read_embedded_payload_json().replace("</", "<\\/")
+    meta_json = json.dumps(
+        {
+            "version": __version__,
+            "settings": cfg,
+            "platform": sys.platform,
+            "platformPackage": detect_platform_package(),
+        },
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).replace("</", "<\\/")
 
     html_tpl = _read_web_asset("index.html")
     css = _read_web_asset("style.css")
@@ -153,7 +144,7 @@ def build_app_html(
     return (
         html_tpl
         .replace("/*__LITEPT_CSS__*/", css)
-        .replace("/*__LITEPT_BOOTSTRAP__*/", f"window.__LITEPT_BOOTSTRAP__ = {boot_json};")
+        .replace("/*__LITEPT_BOOTSTRAP__*/", f"window.__LITEPT_BOOTSTRAP__ = Object.assign({raw_data_json},{meta_json});")
         .replace("/*__LITEPT_JS__*/", diagrams_js + "\n" + js)
     )
 
@@ -192,6 +183,19 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
     ucm = WebKit2.UserContentManager()
     ucm.register_script_message_handler("litept")
 
+    webview_holder: Dict[str, Any] = {}
+
+    def _eval_js_linux(js_code: str) -> None:
+        def _run() -> bool:
+            wv = webview_holder.get("webview")
+            if wv is not None:
+                if hasattr(wv, "evaluate_javascript"):
+                    wv.evaluate_javascript(js_code, -1, None, None, None, None, None)
+                else:
+                    wv.run_javascript(js_code, None, None, None)
+            return False
+        GLib.idle_add(_run)
+
     def on_js_message(_manager: Any, js_result: Any) -> None:
         try:
             raw = js_result.get_js_value().to_string()
@@ -229,10 +233,26 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
             dialog.destroy()
         elif action == "open_url":
             _open_external_url(str(msg.get("url", "")))
+        elif action == "check_updates":
+            def _worker_check() -> None:
+                res = check_for_updates()
+                payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
+                _eval_js_linux(f"window.__liteptUpdateResult && window.__liteptUpdateResult({payload});")
+            threading.Thread(target=_worker_check, daemon=True).start()
+        elif action == "install_update":
+            url = str(msg.get("url", ""))
+            filename = str(msg.get("filename", ""))
+            sha256 = msg.get("sha256")
+            def _worker_install() -> None:
+                res = download_and_launch_update(url, filename, str(sha256) if sha256 else None)
+                payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
+                _eval_js_linux(f"window.__liteptInstallResult && window.__liteptInstallResult({payload});")
+            threading.Thread(target=_worker_install, daemon=True).start()
 
     ucm.connect("script-message-received::litept", on_js_message)
 
     webview = WebKit2.WebView.new_with_user_content_manager(ucm)
+    webview_holder["webview"] = webview
     wk_settings = webview.get_settings()
     wk_settings.set_enable_developer_extras(False)
     wk_settings.set_enable_smooth_scrolling(True)
@@ -306,6 +326,24 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
 
         def open_url(self, url: str) -> None:
             _open_external_url(url)
+
+        def check_updates(self) -> None:
+            def _worker() -> None:
+                res = check_for_updates()
+                win = window_holder.get("win")
+                if win:
+                    payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
+                    win.evaluate_js(f"window.__liteptUpdateResult && window.__liteptUpdateResult({payload});")
+            threading.Thread(target=_worker, daemon=True).start()
+
+        def install_update(self, url: str, filename: str, sha256: str = "") -> None:
+            def _worker() -> None:
+                res = download_and_launch_update(url, filename, sha256 or None)
+                win = window_holder.get("win")
+                if win:
+                    payload = json.dumps(res, ensure_ascii=False).replace("</", "<\\/")
+                    win.evaluate_js(f"window.__liteptInstallResult && window.__liteptInstallResult({payload});")
+            threading.Thread(target=_worker, daemon=True).start()
 
     api = BridgeApi()
     win_w, win_h = _clamped_window_size(settings)

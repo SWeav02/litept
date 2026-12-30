@@ -31,6 +31,14 @@ DEFAULT_SETTINGS: Dict[str, Any] = {
     "tableCols": None,
     "windowWidth": 1360,
     "windowHeight": 880,
+    "autoCheckUpdates": True,
+    "lastUpdateCheck": 0,
+    "skippedVersion": "",
+    "fontFamily": "system",   # "system" | "sans" | "serif" | "mono"
+    "fontScale": "normal",    # "compact" | "normal" | "large" | "xlarge"
+    "numPrecision": "auto",   # "auto" | "2" | "3" | "4"
+    "highContrast": False,
+    "reducedMotion": False,
 }
 
 

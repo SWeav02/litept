@@ -111,6 +111,183 @@ window.LitePTDiagrams = (() => {
       { state: "passivate", label: "SiO₂", pts: [[0, -0.90], [11.5, -1.60], [11.5, 2], [0, 2]] },
       { state: "corrode", label: "HSiO₃⁻ / SiO₃²⁻", pts: [[11.5, -1.60], [14, -1.75], [14, 2], [11.5, 2]] },
     ],
+    Li: [
+      { state: "corrode", label: "Li⁺ (corrodes across pH)", pts: [[0, -2], [14, -2], [14, 2], [0, 2]] },
+    ],
+    Na: [
+      { state: "corrode", label: "Na⁺ (corrodes across pH)", pts: [[0, -2], [14, -2], [14, 2], [0, 2]] },
+    ],
+    K: [
+      { state: "corrode", label: "K⁺ (corrodes across pH)", pts: [[0, -2], [14, -2], [14, 2], [0, 2]] },
+    ],
+    Be: [
+      { state: "immune", label: "Be", pts: [[0, -2], [14, -2], [14, -1.96], [0, -1.96]] },
+      { state: "corrode", label: "Be²⁺", pts: [[0, -1.96], [5.8, -1.96], [5.8, 2], [0, 2]] },
+      { state: "passivate", label: "Be(OH)₂ / BeO", pts: [[5.8, -1.96], [12.5, -1.96], [12.5, 2], [5.8, 2]] },
+      { state: "corrode", label: "BeO₂²⁻", pts: [[12.5, -1.96], [14, -1.96], [14, 2], [12.5, 2]] },
+    ],
+    Ca: [
+      { state: "corrode", label: "Ca²⁺", pts: [[0, -2], [12.8, -2], [12.8, 2], [0, 2]] },
+      { state: "passivate", label: "Ca(OH)₂", pts: [[12.8, -2], [14, -2], [14, 2], [12.8, 2]] },
+    ],
+    Sr: [
+      { state: "corrode", label: "Sr²⁺", pts: [[0, -2], [13.2, -2], [13.2, 2], [0, 2]] },
+      { state: "passivate", label: "Sr(OH)₂", pts: [[13.2, -2], [14, -2], [14, 2], [13.2, 2]] },
+    ],
+    Ba: [
+      { state: "corrode", label: "Ba²⁺", pts: [[0, -2], [13.6, -2], [13.6, 2], [0, 2]] },
+      { state: "passivate", label: "Ba(OH)₂", pts: [[13.6, -2], [14, -2], [14, 2], [13.6, 2]] },
+    ],
+    Sc: [
+      { state: "corrode", label: "Sc³⁺", pts: [[0, -2], [6.5, -2], [6.5, 2], [0, 2]] },
+      { state: "passivate", label: "Sc(OH)₃", pts: [[6.5, -2], [14, -2], [14, 2], [6.5, 2]] },
+    ],
+    V: [
+      { state: "immune", label: "V (immune)", pts: [[0, -2], [14, -2], [14, -1.55], [4.5, -1.35], [0, -1.35]] },
+      { state: "corrode", label: "V²⁺ / V³⁺ / VO²⁺", pts: [[0, -1.35], [4.5, -1.35], [4.5, 0.45], [0, 0.95]] },
+      { state: "passivate", label: "V₂O₃ / VO₂", pts: [[4.5, -1.35], [10.5, -1.48], [10.5, 0.15], [4.5, 0.45]] },
+      { state: "corrode", label: "VO₂⁺ / H₂VO₄⁻ / VO₄³⁻", pts: [[0, 0.95], [4.5, 0.45], [10.5, 0.15], [14, -0.25], [14, 2], [0, 2]] },
+      { state: "passivate", label: "V₂O₃", pts: [[10.5, -1.48], [14, -1.55], [14, -0.25], [10.5, 0.15]] },
+    ],
+    Y: [
+      { state: "corrode", label: "Y³⁺", pts: [[0, -2], [7.8, -2], [7.8, 2], [0, 2]] },
+      { state: "passivate", label: "Y(OH)₃", pts: [[7.8, -2], [14, -2], [14, 2], [7.8, 2]] },
+    ],
+    Nb: [
+      { state: "immune", label: "Nb (immune)", pts: [[0, -2], [14, -2], [14, -1.50], [0, -0.65]] },
+      { state: "passivate", label: "Nb₂O₅ (very stable)", pts: [[0, -0.65], [14, -1.50], [14, 2], [0, 2]] },
+    ],
+    Ru: [
+      { state: "immune", label: "Ru (immune)", pts: [[0, -2], [14, -2], [14, -0.15], [0, 0.68]] },
+      { state: "passivate", label: "RuO₂", pts: [[0, 0.68], [14, -0.15], [14, 0.55], [0, 1.38]] },
+      { state: "corrode", label: "RuO₄ / RuO₄²⁻", pts: [[0, 1.38], [14, 0.55], [14, 2], [0, 2]] },
+    ],
+    Rh: [
+      { state: "immune", label: "Rh (immune)", pts: [[0, -2], [14, -2], [14, 0.0], [4, 0.60], [0, 0.62]] },
+      { state: "corrode", label: "Rh³⁺", pts: [[0, 0.62], [4, 0.60], [4, 1.45], [0, 1.65]] },
+      { state: "passivate", label: "Rh₂O₃ / RhO₂", pts: [[0, 1.65], [4, 1.45], [4, 0.60], [14, 0.0], [14, 2], [0, 2]] },
+    ],
+    Pd: [
+      { state: "immune", label: "Pd (immune)", pts: [[0, -2], [14, -2], [14, 0.08], [2, 0.80], [0, 0.80]] },
+      { state: "corrode", label: "Pd²⁺", pts: [[0, 0.80], [2, 0.80], [2, 1.35], [0, 1.48]] },
+      { state: "passivate", label: "PdO / PdO₂", pts: [[0, 1.48], [2, 1.35], [2, 0.80], [14, 0.08], [14, 2], [0, 2]] },
+    ],
+    Cd: [
+      { state: "immune", label: "Cd (immune)", pts: [[0, -2], [14, -2], [14, -0.82], [9.5, -0.58], [0, -0.58]] },
+      { state: "corrode", label: "Cd²⁺", pts: [[0, -0.58], [9.5, -0.58], [9.5, 2], [0, 2]] },
+      { state: "passivate", label: "Cd(OH)₂", pts: [[9.5, -0.58], [13.5, -0.80], [13.5, 2], [9.5, 2]] },
+      { state: "corrode", label: "HCdO₂⁻", pts: [[13.5, -0.80], [14, -0.82], [14, 2], [13.5, 2]] },
+    ],
+    Hf: [
+      { state: "immune", label: "Hf", pts: [[0, -2], [14, -2], [14, -1.92], [0, -1.62]] },
+      { state: "passivate", label: "HfO₂ (very stable)", pts: [[0, -1.62], [14, -1.92], [14, 2], [0, 2]] },
+    ],
+    Ta: [
+      { state: "immune", label: "Ta (immune)", pts: [[0, -2], [14, -2], [14, -1.62], [0, -0.80]] },
+      { state: "passivate", label: "Ta₂O₅ (inert)", pts: [[0, -0.80], [14, -1.62], [14, 2], [0, 2]] },
+    ],
+    Re: [
+      { state: "immune", label: "Re (immune)", pts: [[0, -2], [14, -2], [14, -0.60], [0, 0.25]] },
+      { state: "passivate", label: "ReO₂", pts: [[0, 0.25], [14, -0.60], [14, -0.35], [0, 0.50]] },
+      { state: "corrode", label: "ReO₄⁻", pts: [[0, 0.50], [14, -0.35], [14, 2], [0, 2]] },
+    ],
+    Os: [
+      { state: "immune", label: "Os (immune)", pts: [[0, -2], [14, -2], [14, -0.15], [0, 0.68]] },
+      { state: "passivate", label: "OsO₂", pts: [[0, 0.68], [14, -0.15], [14, 0.15], [0, 0.98]] },
+      { state: "corrode", label: "OsO₄ / HOsO₅⁻", pts: [[0, 0.98], [14, 0.15], [14, 2], [0, 2]] },
+    ],
+    Ir: [
+      { state: "immune", label: "Ir (immune)", pts: [[0, -2], [14, -2], [14, 0.10], [0, 0.92]] },
+      { state: "passivate", label: "Ir₂O₃ / IrO₂", pts: [[0, 0.92], [14, 0.10], [14, 1.35], [0, 2]] },
+      { state: "corrode", label: "IrO₄²⁻", pts: [[0, 2], [14, 1.35], [14, 2]] },
+    ],
+    Hg: [
+      { state: "immune", label: "Hg (immune)", pts: [[0, -2], [14, -2], [14, 0.10], [3.5, 0.72], [0, 0.62]] },
+      { state: "corrode", label: "Hg₂²⁺ / Hg²⁺", pts: [[0, 0.62], [3.5, 0.72], [3.5, 2], [0, 2]] },
+      { state: "passivate", label: "HgO", pts: [[3.5, 0.72], [14, 0.10], [14, 2], [3.5, 2]] },
+    ],
+    B: [
+      { state: "immune", label: "B", pts: [[0, -2], [14, -2], [14, -1.72], [0, -0.89]] },
+      { state: "corrode", label: "H₃BO₃ / B(OH)₄⁻", pts: [[0, -0.89], [14, -1.72], [14, 2], [0, 2]] },
+    ],
+    Ga: [
+      { state: "immune", label: "Ga (immune)", pts: [[0, -2], [14, -2], [14, -1.42], [3.2, -0.68], [0, -0.68]] },
+      { state: "corrode", label: "Ga³⁺", pts: [[0, -0.68], [3.2, -0.68], [3.2, 2], [0, 2]] },
+      { state: "passivate", label: "Ga₂O₃ / Ga(OH)₃", pts: [[3.2, -0.68], [9.8, -1.05], [9.8, 2], [3.2, 2]] },
+      { state: "corrode", label: "GaO₂⁻", pts: [[9.8, -1.05], [14, -1.42], [14, 2], [9.8, 2]] },
+    ],
+    Ge: [
+      { state: "immune", label: "Ge (immune)", pts: [[0, -2], [14, -2], [14, -1.10], [0, -0.15]] },
+      { state: "passivate", label: "GeO₂", pts: [[0, -0.15], [9.0, -0.68], [9.0, 2], [0, 2]] },
+      { state: "corrode", label: "HGeO₃⁻ / GeO₃²⁻", pts: [[9.0, -0.68], [14, -1.10], [14, 2], [9.0, 2]] },
+    ],
+    As: [
+      { state: "corrode", label: "AsH₃ (gas)", pts: [[0, -2], [14, -2], [14, -1.42], [0, -0.60]] },
+      { state: "immune", label: "As", pts: [[0, -0.60], [14, -1.42], [14, -0.78], [0, 0.15]] },
+      { state: "corrode", label: "H₃AsO₃ / H₃AsO₄ / AsO₄³⁻", pts: [[0, 0.15], [14, -0.78], [14, 2], [0, 2]] },
+    ],
+    In: [
+      { state: "immune", label: "In (immune)", pts: [[0, -2], [14, -2], [14, -1.05], [4.2, -0.45], [0, -0.45]] },
+      { state: "corrode", label: "In³⁺", pts: [[0, -0.45], [4.2, -0.45], [4.2, 2], [0, 2]] },
+      { state: "passivate", label: "In₂O₃ / In(OH)₃", pts: [[4.2, -0.45], [12.8, -0.96], [12.8, 2], [4.2, 2]] },
+      { state: "corrode", label: "InO₂⁻", pts: [[12.8, -0.96], [14, -1.05], [14, 2], [12.8, 2]] },
+    ],
+    Sb: [
+      { state: "corrode", label: "SbH₃", pts: [[0, -2], [14, -2], [14, -1.35], [0, -0.52]] },
+      { state: "immune", label: "Sb (immune)", pts: [[0, -0.52], [14, -1.35], [14, -0.72], [0, 0.15]] },
+      { state: "passivate", label: "Sb₂O₃ / Sb₂O₅", pts: [[0, 0.15], [10.5, -0.48], [10.5, 2], [0, 2]] },
+      { state: "corrode", label: "SbO₂⁻ / SbO₃⁻", pts: [[10.5, -0.48], [14, -0.72], [14, 2], [10.5, 2]] },
+    ],
+    Tl: [
+      { state: "immune", label: "Tl (immune)", pts: [[0, -2], [14, -2], [14, -0.68], [0, -0.68]] },
+      { state: "corrode", label: "Tl⁺ / Tl³⁺", pts: [[0, -0.68], [14, -0.68], [14, 0.15], [2.5, 1.15], [0, 1.25]] },
+      { state: "passivate", label: "Tl₂O₃", pts: [[0, 1.25], [2.5, 1.15], [14, 0.15], [14, 2], [0, 2]] },
+    ],
+    Bi: [
+      { state: "immune", label: "Bi (immune)", pts: [[0, -2], [14, -2], [14, -0.48], [1.5, 0.28], [0, 0.22]] },
+      { state: "corrode", label: "Bi³⁺ / BiO⁺", pts: [[0, 0.22], [1.5, 0.28], [1.5, 1.60], [0, 1.70]] },
+      { state: "passivate", label: "Bi₂O₃ / Bi₂O₅", pts: [[0, 1.70], [1.5, 1.60], [1.5, 0.28], [14, -0.48], [14, 2], [0, 2]] },
+    ],
+    Se: [
+      { state: "corrode", label: "H₂Se / HSe⁻ / Se²⁻", pts: [[0, -2], [14, -2], [14, -0.92], [3.8, -0.58], [0, -0.35]] },
+      { state: "immune", label: "Se (solid)", pts: [[0, -0.35], [3.8, -0.58], [14, -0.92], [14, -0.25], [0, 0.65]] },
+      { state: "corrode", label: "H₂SeO₃ / SeO₃²⁻ / SeO₄²⁻", pts: [[0, 0.65], [14, -0.25], [14, 2], [0, 2]] },
+    ],
+    Te: [
+      { state: "corrode", label: "H₂Te / HTe⁻ / Te²⁻", pts: [[0, -2], [14, -2], [14, -1.14], [2.6, -0.78], [0, -0.62]] },
+      { state: "immune", label: "Te (solid)", pts: [[0, -0.62], [2.6, -0.78], [14, -1.14], [14, -0.38], [0, 0.45]] },
+      { state: "passivate", label: "TeO₂", pts: [[2.0, 0.34], [9.5, -0.10], [9.5, 0.55], [2.0, 1.00]] },
+      { state: "corrode", label: "TeO₃²⁻ / H₂TeO₄", pts: [[0, 0.45], [2.0, 0.34], [2.0, 1.00], [9.5, 0.55], [9.5, -0.10], [14, -0.38], [14, 2], [0, 2]] },
+    ],
+    C: [
+      { state: "corrode", label: "CH₄", pts: [[0, -2], [14, -2], [14, -0.70], [0, 0.13]] },
+      { state: "immune", label: "C (graphite)", pts: [[0, 0.13], [14, -0.70], [14, -0.62], [0, 0.21]] },
+      { state: "corrode", label: "CO₂ / HCO₃⁻ / CO₃²⁻", pts: [[0, 0.21], [14, -0.62], [14, 2], [0, 2]] },
+    ],
+    N: [
+      { state: "corrode", label: "NH₄⁺ / NH₃", pts: [[0, -2], [14, -2], [14, -0.72], [9.2, -0.35], [0, 0.27]] },
+      { state: "immune", label: "N₂ (gas)", pts: [[0, 0.27], [9.2, -0.35], [14, -0.72], [14, 0.42], [0, 1.25]] },
+      { state: "corrode", label: "NO₂⁻ / NO₃⁻", pts: [[0, 1.25], [14, 0.42], [14, 2], [0, 2]] },
+    ],
+    P: [
+      { state: "corrode", label: "PH₃", pts: [[0, -2], [14, -2], [14, -1.00], [0, -0.18]] },
+      { state: "corrode", label: "H₃PO₄ / H₂PO₄⁻ / HPO₄²⁻ / PO₄³⁻", pts: [[0, -0.18], [14, -1.00], [14, 2], [0, 2]] },
+    ],
+    S: [
+      { state: "corrode", label: "H₂S / HS⁻ / S²⁻", pts: [[0, -2], [14, -2], [14, -0.65], [7.0, -0.25], [0, 0.14]] },
+      { state: "immune", label: "S (elemental)", pts: [[0, 0.14], [7.0, -0.25], [7.0, -0.08], [0, 0.35]] },
+      { state: "corrode", label: "HSO₄⁻ / SO₄²⁻", pts: [[0, 0.35], [7.0, -0.08], [7.0, -0.25], [14, -0.65], [14, 2], [0, 2]] },
+    ],
+    Cl: [
+      { state: "corrode", label: "Cl⁻", pts: [[0, -2], [14, -2], [14, 0.88], [7.5, 1.28], [0, 1.36]] },
+      { state: "corrode", label: "Cl₂ / HClO / ClO⁻ / ClO₄⁻", pts: [[0, 1.36], [7.5, 1.28], [14, 0.88], [14, 2], [0, 2]] },
+    ],
+    U: [
+      { state: "immune", label: "U", pts: [[0, -2], [14, -2], [14, -1.90], [0, -1.80]] },
+      { state: "corrode", label: "U³⁺ / U⁴⁺", pts: [[0, -1.80], [2.5, -1.80], [2.5, 0.10], [0, 0.27]] },
+      { state: "passivate", label: "UO₂ / U₃O₈", pts: [[2.5, -1.80], [14, -1.90], [14, -0.20], [5.5, 0.15], [2.5, 0.10]] },
+      { state: "corrode", label: "UO₂²⁺ / UO₂(OH)₂", pts: [[0, 0.27], [2.5, 0.10], [5.5, 0.15], [14, -0.20], [14, 2], [0, 2]] },
+    ],
   };
 
   function esc(s) {

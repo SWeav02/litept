@@ -201,6 +201,27 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Extract release notes from CHANGELOG.md
+        id: notes
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          python3 - <<'EOF'
+          import os, re
+          from pathlib import Path
+          ver = os.environ["VERSION"]
+          cl = Path("CHANGELOG.md")
+          notes = ""
+          if cl.is_file():
+              text = cl.read_text(encoding="utf-8")
+              m = re.search(rf"^##\s+\[?v?{re.escape(ver)}\]?[^\n]*\n(.*?)(?=^##\s+|\Z)", text, flags=re.M | re.S)
+              if m:
+                  notes = m.group(1).strip()
+          if notes:
+              Path("release-notes.md").write_text(notes + "\n", encoding="utf-8")
+              print("Extracted CHANGELOG notes for v" + ver)
+          EOF
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,6 +230,13 @@ jobs:
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" release-assets/* --clobber
+            if [[ -s release-notes.md ]]; then
+              gh release edit "$TAG" --notes-file release-notes.md
+            fi
+          elif [[ -s release-notes.md ]]; then
+            gh release create "$TAG" release-assets/* \
+              --title "LitePT v${VERSION}" \
+              --notes-file release-notes.md
           else
             gh release create "$TAG" release-assets/* \
               --title "LitePT v${VERSION}" \

@@ -49,33 +49,31 @@
     electronegativity: "Tendency of an atom to attract shared electrons in a chemical bond, selectable across major thermochemical and spectroscopic scales.",
     ionization_energy: "Minimum energy (eV) required to remove the nth electron from an isolated gaseous atom or ion.",
     electron_affinity: "Energy released when an electron is added to a neutral gaseous atom to form a negative ion.",
+    electronic_configuration: "Ground-state electron configuration formatted with noble-gas core notation, colored by orbital block (s, p, d, f).",
+    unpaired_electrons: "Number of unpaired electrons in the ground-state atom according to Hund's rule.",
     valence_electrons: "Number of outer-shell electrons available to participate in chemical bonding.",
     z_eff: "Effective nuclear charge experienced by a valence electron after accounting for inner-shell electron shielding (Clementi–Raimondi).",
-    oxidation_state_metric: "Summary of common textbook oxidation states (maximum, minimum, or total count of common states).",
-    std_reduction_potential: "Standard electrode potential E° (V vs. SHE at 298 K) measuring the tendency of an elemental species to gain electrons in aqueous solution.",
+    oxidation_state_metric: "Textbook oxidation states: view all common states at once (colored by most common state), or switch to Most Common (Greenwood & Earnshaw), Max, Min, or Count.",
+    std_reduction_potential: "Standard electrode potential E° (V vs. SHE at 298 K) or the reference redox couple (e.g., Fe²⁺/Fe) colored by E°.",
     pourbaix_diagram: "Aqueous electrochemical stability (E vs. pH at 298 K) showing Immunity, Passivation, and Corrosion domains in the Explore tab.",
     dipole_polarizability: "Ease with which an atom's electron cloud is distorted by an external electric field (atomic units).",
-    c6: "London dispersion van der Waals coefficient describing long-range induced-dipole attraction between two identical atoms.",
-    c6_gb: "Gould–Bučko dispersion C6 coefficient computed via time-dependent density functional theory.",
-    proton_affinity: "Negative enthalpy change upon adding a proton (H⁺) to a neutral atom in the gas phase.",
-    gas_basicity: "Negative Gibbs free energy change upon gas-phase protonation at 298 K.",
+    dispersion_c6: "London dispersion van der Waals C6 coefficient (a.u.) describing long-range induced-dipole attraction: Gould–Bučko TDDFT or Standard.",
+    gas_basicity_group: "Gas-phase protonation thermodynamics (kJ/mol): Proton Affinity (−ΔH°) or Gas Basicity (−ΔG° at 298 K).",
     phase_temp: "Standard phase-transition temperature (K) at 1 atm: Melting Point, Boiling Point, Critical Temperature, or Triple Point.",
     phase_at_temp: "Physical state (Solid, Liquid, or Gas) at 1 atm for any user-selected temperature T (0–6000 K).",
     cohesive_energy: "Energy required to disassemble a solid crystal into isolated neutral atoms at 0 K (eV/atom).",
     elastic_modulus: "Mechanical stiffness of the elemental solid: Bulk (compression), Young's (tension), or Shear modulus (GPa).",
     poissons_ratio: "Ratio of transverse contraction strain to longitudinal extension strain under uniaxial tension.",
-    mohs_hardness: "Qualitative scratch-resistance scale from 1 (talc) to 10 (diamond).",
+    hardness: "Mechanical hardness of the elemental solid across Mohs (1–10), Vickers (MPa), and Brinell (MPa) indentation scales.",
+    molar_volume: "Volume occupied by 1 mole of the elemental solid or liquid at STP (atomic weight / density, cm³/mol).",
     speed_of_sound: "Longitudinal acoustic wave velocity through the elemental solid, liquid, or gas at standard conditions.",
     superconducting_tc: "Critical temperature (K) below which the element exhibits zero electrical resistance at ambient pressure.",
     density: "Mass per unit volume (g/cm³) of the element in its standard state near room temperature.",
     thermal_conductivity: "Ability of the material to conduct heat (W/(m·K)) at room temperature.",
-    electrical_conductivity: "Ability of the material to conduct electric current (MS/m) at room temperature.",
-    specific_heat_capacity: "Heat energy required to raise 1 gram of the element by 1 K at constant pressure.",
-    molar_heat_capacity: "Heat energy required to raise 1 mole of the element by 1 K at constant pressure.",
+    electrical_transport: "Room-temperature electrical transport of the pure element: Conductivity (MS/m) or Resistivity (nΩ·m).",
+    heat_capacity: "Heat energy required to raise the temperature of the element by 1 K at constant pressure: Specific (J/(g·K)) or Molar (J/(mol·K)).",
     debye_temperature: "Characteristic temperature ΘD marking the highest phonon vibration frequency in a crystal; opens Debye Cv(T) in Explore.",
-    fusion_heat: "Enthalpy of fusion (kJ/mol) required to melt 1 mole of the solid at its melting point.",
-    evaporation_heat: "Enthalpy of vaporization (kJ/mol) required to boil 1 mole of the liquid at its boiling point.",
-    heat_of_formation: "Standard enthalpy of formation of gaseous monatomic atoms from the element's reference state (kJ/mol).",
+    enthalpy: "Standard molar enthalpies (kJ/mol): Heat of Fusion (melting), Heat of Vaporization (boiling), or monatomic Heat of Formation.",
     work_function: "Minimum energy (eV) needed to remove an electron from the Fermi level of a solid surface into vacuum.",
     thermal_expansion: "Fractional change in linear length per kelvin of temperature increase (10⁻⁶ K⁻¹).",
     lattice_constant: "Conventional unit-cell edge length a (Å) of the ambient-pressure crystal structure.",
@@ -83,23 +81,32 @@
     space_group: "Hermann–Mauguin symmetry symbol and ITA number (1–230) of the ambient crystal structure, colored by parent Crystal System.",
     crystal_system: "One of the 7 crystallographic symmetry families (Cubic, Hexagonal, Trigonal, Tetragonal, Orthorhombic, Monoclinic, Triclinic).",
     magnetic_ordering: "Bulk magnetic behavior at room temperature (~298 K): Ferromagnetic, Antiferromagnetic, Paramagnetic, or Diamagnetic.",
+    magnetic_transition_temp: "Curie temperature (TC) for ferromagnets or Néel temperature (TN) for antiferromagnets (K).",
+    magnetic_susceptibility: "Molar magnetic susceptibility χm (10⁻⁶ cm³/mol at 298 K): negative values indicate diamagnetism, positive values indicate paramagnetism.",
+    standard_molar_entropy: "Standard molar entropy S° at 298.15 K and 1 bar (J/(mol·K)), measuring thermal disorder in the element's reference state.",
+    fermi_energy: "Highest occupied electron energy level in a metal at 0 K (eV), governing electronic heat capacity and conductivity.",
+    refractive_index: "Optical refractive index n = c/v (at 589 nm for gases at STP and standard optical wavelengths for transparent/semiconductor solids).",
     xray_energy: "Characteristic X-ray emission photon energy (Kα1 or Lα1 in keV) used in XRD, XRF, and EDX spectroscopy.",
-    stable_isotopes_count: "Number of observationally stable (non-radioactive) isotopes for the element.",
+    stable_isotopes: "Naturally occurring stable isotopes (NUBASE/IUPAC): view mass numbers, relative abundances (%), total count, or dominant isotope abundance (%).",
+    longest_half_life_s: "Half-life of the longest-lived radioisotope for radioactive elements (NUBASE2020), spanning from sub-millisecond superheavy elements to billions of years.",
     nmr_active: "Whether the element has naturally abundant spin-1/2 or quadrupolar nuclei suitable for NMR spectroscopy.",
     neutron_cross_section: "Thermal neutron (2200 m/s) absorption cross-section in barns (10⁻²⁴ cm²).",
     radioactivity: "Whether all known isotopes of the element are radioactive or at least one stable isotope exists.",
     alloy_compatibility: "Evaluates binary Hume–Rothery solid-solution rules and Miedema / regular-solution binary phase diagrams in the Explore tab.",
     miedema_molar_volume: "Molar volume (cm³/mol) parameterized for Miedema's semi-empirical alloy cohesion model.",
     miedema_electron_density: "Electron density at the Wigner–Seitz cell boundary (density units) used in Miedema alloy enthalpy calculations.",
-    abundance_crust: "Average mass concentration of the element in Earth's continental crust (mg/kg).",
-    abundance_sea: "Average dissolved concentration of the element in Earth's oceans (mg/L).",
+    abundance: "Elemental mass abundance across Earth's crust (mg/kg), oceans (mg/L), the human body (mg/kg), and the universe (mg/kg).",
     price_per_kg: "Approximate reference market price per kilogram of the pure element (USD/kg).",
-    relative_supply_risk: "British Geological Survey (BGS) supply risk index (1–10) reflecting geographic concentration and substitutability.",
+    supply_risk: "British Geological Survey (BGS) supply-chain & geopolitical metrics: Risk Index (1–10), Top Producer/Reserve Share (%), and World Bank Political Stability (0–100).",
     recycling_rate: "Estimated end-of-life functional recycling rate (%) globally.",
+    substitutability: "Qualitative BGS rating (Low, Medium, High) of how easily the element can be replaced by alternative materials in industrial applications.",
+    is_monoisotopic: "Marks elements that occur naturally as a single stable isotope (e.g., Be, F, Na, Al, P, Mn, Co, Au).",
+    pettifor_number: "Pettifor's 1D chemical scale (1–103) ordering elements by bonding similarity so binary compounds with the same crystal structure cluster together in structure maps.",
+    toxicity_class: "Qualitative elemental hazard rating (Low, Moderate, High, Severe, or Radiotoxic) based on NIOSH/GHS toxicological and radiological hazard profiles.",
+    exposure_limit_mg_m3: "Occupational 8-hour Time-Weighted Average (TWA) airborne exposure limit (mg/m³) from NIOSH REL / OSHA PEL; lower values indicate stricter limits and higher toxicity.",
+    biological_role: "Biological role of the element in human physiology: Bulk Essential, Trace Essential, Beneficial, Non-Essential, or Toxic (Emsley; Fraústo da Silva & Williams).",
     atomic_weight: "IUPAC standard atomic weight (unified atomic mass units, u) weighted by natural terrestrial isotopic abundance.",
     standard_phase: "Physical state of the element (Solid, Liquid, or Gas) at standard temperature and pressure (298 K, 1 atm).",
-    block: "Periodic table orbital block (s, p, d, or f) corresponding to the highest-energy occupied subshell.",
-    period: "Horizontal row (1–7) of the periodic table indicating the highest principal quantum number n.",
     discovery_year: "Historical year of the element's discovery or first isolation.",
   };
 
@@ -111,10 +118,9 @@
     pourbaix_diagram: "pourbaix",
     phase_temp: "pt",
     phase_at_temp: "pt",
-    evaporation_heat: "vapor",
+    enthalpy: "vapor",
     debye_temperature: "debye",
-    specific_heat_capacity: "debye",
-    molar_heat_capacity: "debye",
+    heat_capacity: "debye",
     ionization_energy: "ie",
     alloy_compatibility: "alloy",
     miedema_molar_volume: "alloy",
@@ -252,6 +258,14 @@
     shortcuts: initShortcuts,
     tableSortCol: "z",
     tableSortAsc: true,
+    autoCheckUpdates: INIT.autoCheckUpdates !== false,
+    lastUpdateCheck: Number(INIT.lastUpdateCheck) || 0,
+    skippedVersion: String(INIT.skippedVersion || ""),
+    fontFamily: ["system", "sans", "serif", "mono"].includes(INIT.fontFamily) ? INIT.fontFamily : "system",
+    fontScale: ["compact", "normal", "large", "xlarge"].includes(INIT.fontScale) ? INIT.fontScale : "normal",
+    numPrecision: ["auto", "2", "3", "4"].includes(String(INIT.numPrecision)) ? String(INIT.numPrecision) : "auto",
+    highContrast: Boolean(INIT.highContrast),
+    reducedMotion: Boolean(INIT.reducedMotion),
     hoveredZ: null,
   };
 
@@ -266,6 +280,8 @@
     "trendPeriods", "histBins", "histLogX", "boxGroupBy", "boxLogY", "boxShowPoints",
     "enabledColormaps", "enabledThemes", "customColormaps", "customThemes", "shortcuts",
     "alloyView", "alloyHostZ", "alloySoluteZ",
+    "autoCheckUpdates", "lastUpdateCheck", "skippedVersion",
+    "fontFamily", "fontScale", "numPrecision", "highContrast", "reducedMotion",
   ];
 
   function postNative(action, webkitMsg, pyFn, webFallback) {
@@ -596,11 +612,26 @@
     draw();
 
     if (typeof ResizeObserver !== "undefined") {
-      const ro = new ResizeObserver(() => {
+      let pendingDraw = false;
+      const scheduleDraw = () => {
+        if (document.body.classList.contains("is-resizing")) {
+          pendingDraw = true;
+          return;
+        }
+        pendingDraw = false;
         if (rafId) cancelAnimationFrame(rafId);
         rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
-      });
+      };
+      const ro = new ResizeObserver(scheduleDraw);
       ro.observe(wrap);
+      const onResizeEnd = () => { if (pendingDraw) scheduleDraw(); };
+      window.addEventListener("litept:resize-end", onResizeEnd);
+      const origDisconnect = ro.disconnect.bind(ro);
+      ro.disconnect = () => {
+        window.removeEventListener("litept:resize-end", onResizeEnd);
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        origDisconnect();
+      };
       body._diagRO = ro;
     }
 
@@ -695,9 +726,16 @@
     return disp;
   }
 
+  function activeVariantOpt(prop) {
+    if (prop?.param_kind !== "variant" || !prop.params?.length) return null;
+    const v = getPropParams(prop)[prop.params[0].id];
+    return prop.params[0].options.find((o) => o.value === v) || null;
+  }
+
   function propUnit(prop) {
-    if (!prop?.unit) return "";
-    const u = prop.unit;
+    const vOpt = activeVariantOpt(prop);
+    const u = (vOpt && vOpt.unit !== undefined) ? vOpt.unit : (prop?.unit || "");
+    if (!u) return "";
     if (u === "K") return tempUnitLabel();
     if (u === "GPa") return state.pressUnit;
     if (u === "eV" || u === "eV/atom" || u === "kJ/mol") {
@@ -778,6 +816,10 @@
     const prop = currentProp();
     const isNum = prop.type === "numeric";
     const isSG = prop.type === "space_group";
+    const isEconf = prop.type === "econf";
+    const isOxAll = isOxAllMode(prop);
+    const isSignedOx = isSignedOxMode(prop);
+    const isHalfLife = prop.key === "longest_half_life_s";
     const subActive = state.scopeMode === "subset" && state.selectedZs.length > 0;
     const selSet = new Set(state.selectedZs);
     const [vmin, vmax] = activeBounds(prop);
@@ -843,15 +885,16 @@
       const isSel = selSet.has(e.z);
       const raw = resolveValue(e, prop).value;
       let fill = emptyBg, fg = emptyFg, ballHtml = "";
-      const vtxt = raw == null || raw === "" ? "—" : (isSG ? e.space_group_hm : (isNum ? fmtNum(raw, prop.decimals) : String(raw).slice(0, 7)));
+      const vtxt = raw == null || raw === "" ? "—" : (isSG ? e.space_group_hm : (isEconf ? fmtEconf(raw, true) : (isOxAll ? String(raw) : (isSignedOx ? fmtSignedOx(raw) : (isHalfLife ? fmtHalfLife(raw) : (isNum ? fmtNum(raw, prop.decimals) : String(raw).slice(0, 7)))))));
 
       if (subActive && !isSel) { fill = dimBg; fg = dimFg; }
       else if (raw != null && raw !== "") {
         if (!isNum) {
-          fill = catColors[isSG ? e.crystal_system : String(raw)] || "#64748B";
+          fill = catColors[isSG ? e.crystal_system : (isEconf ? e.block : String(raw))] || "#64748B";
           fg = contrastText(fill);
         } else {
-          const t = normalizeVal(raw, vmin, vmax, state.logScale);
+          const numForColor = isOxAll ? textVariantColorVal(e, prop) : raw;
+          const t = normalizeVal(numForColor, vmin, vmax, state.logScale);
           if (t != null) {
             if (!useBalls) {
               fill = useColor ? interpolateCmap(state.colormap, t) : getBaseColor(e);
@@ -961,6 +1004,11 @@
     if (Number.isNaN(f)) return "—";
     if (f === 0) return "0";
     const av = Math.abs(f);
+    if (state.numPrecision !== "auto" && !(decimals === 0 && Number.isInteger(f))) {
+      const sig = Math.max(2, Math.min(4, Number(state.numPrecision) || 3));
+      if (av >= 1e5 || (av > 0 && av < 1e-3)) return f.toExponential(sig - 1);
+      return Number(f.toPrecision(sig)).toString();
+    }
     if (av >= 1e5 || (av > 0 && av < 1e-3)) return f.toExponential(2);
     if (av >= 1000) return f.toFixed(0);
     if (av >= 100) return f.toFixed(1);
@@ -981,11 +1029,94 @@
     return SERIES_COLOR[e.category] || "#3B82F6";
   }
 
+  const SUP_DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  function fmtEconf(raw, compact = false) {
+    if (!raw) return "—";
+    let s = String(raw).trim();
+    if (compact) {
+      s = s.replace(/^\[[A-Za-z]+\]\s*/, "");
+      const parts = s.split(/\s+/);
+      if (parts.length >= 3 && /^(4f(14|¹⁴)|5f(14|¹⁴))$/.test(parts[0])) parts.shift();
+      if (parts.length >= 3 && /^(3d(10|¹⁰)|4d(10|¹⁰)|5d(10|¹⁰)|6d(10|¹⁰))$/.test(parts[0])) parts.shift();
+      s = parts.join(" ");
+    }
+    return s.replace(/(\d+)([spdfg])(\d*)/g, (_, n, sub, cnt) => {
+      const num = cnt || "1";
+      const sup = num.split("").map((ch) => SUP_DIGITS[Number(ch)] ?? ch).join("");
+      return `${n}${sub}${sup}`;
+    });
+  }
+
+  function textVariantColorVal(elem, prop) {
+    if (prop.key === "oxidation_state_metric" && getPropParams(prop).metric === "common_oxidation_states") {
+      return elem.ox_most_common ?? elem.ox_max;
+    }
+    if (prop.key === "std_reduction_potential" && getPropParams(prop).view === "redox_couple") {
+      return elem.std_reduction_potential;
+    }
+    if (prop.key === "stable_isotopes") {
+      const v = getPropParams(prop).view;
+      if (v === "stable_isotopes_list") return elem.stable_isotopes_count;
+      if (v === "stable_isotopes_abundances") return elem.dominant_isotope_abundance;
+    }
+    return undefined;
+  }
+
+  function isOxAllMode(prop) {
+    if (prop.key === "oxidation_state_metric" && getPropParams(prop).metric === "common_oxidation_states") return true;
+    if (prop.key === "std_reduction_potential" && getPropParams(prop).view === "redox_couple") return true;
+    if (prop.key === "stable_isotopes") {
+      const v = getPropParams(prop).view;
+      return v === "stable_isotopes_list" || v === "stable_isotopes_abundances";
+    }
+    return false;
+  }
+
+  function isNmrIsoMode(prop) {
+    return prop.key === "nmr_active" && getPropParams(prop).view === "nmr_isotope";
+  }
+
+  function isSignedOxMode(prop) {
+    if (prop.key !== "oxidation_state_metric") return false;
+    const m = getPropParams(prop).metric;
+    return m === "ox_most_common" || m === "ox_max" || m === "ox_min";
+  }
+
+  function fmtSignedOx(v) {
+    if (v == null || v === "") return "—";
+    const n = Number(v);
+    if (Number.isNaN(n)) return String(v);
+    return n > 0 ? `+${n}` : String(n);
+  }
+
+  function fmtHalfLife(sec) {
+    if (sec == null || sec === "") return "—";
+    const s = Number(sec);
+    if (Number.isNaN(s) || s <= 0) return "—";
+    if (s < 1e-3) return `${Number((s * 1e6).toPrecision(2))} µs`;
+    if (s < 1) return `${Number((s * 1e3).toPrecision(2))} ms`;
+    if (s < 60) return `${Number(s.toPrecision(2))} s`;
+    if (s < 3600) return `${Number((s / 60).toPrecision(2))} m`;
+    if (s < 86400) return `${Number((s / 3600).toPrecision(2))} h`;
+    if (s < 31557600) return `${Number((s / 86400).toPrecision(3))} d`;
+    const yr = s / 31557600;
+    if (yr < 1e3) return `${Number(yr.toPrecision(3))} yr`;
+    if (yr < 1e6) return `${Number((yr / 1e3).toPrecision(3))} kyr`;
+    if (yr < 1e9) return `${Number((yr / 1e6).toPrecision(3))} Myr`;
+    if (yr < 1e12) return `${Number((yr / 1e9).toPrecision(3))} Gyr`;
+    return `${yr.toExponential(1)} yr`;
+  }
+
   function getCategoryColors(prop) {
     if (prop.key === "phase_at_temp" || prop.key === "standard_phase") return { Solid: "#3B82F6", Liquid: "#F59E0B", Gas: "#EF4444" };
     if (prop.key === "pourbaix_diagram") return { Available: "#0D9488" };
+    if (prop.key === "nmr_active") return { "Spin-1/2": "#2563EB", Quadrupolar: "#D97706", None: "#64748B" };
+    if (prop.key === "is_monoisotopic") return { Monoisotopic: "#0D9488" };
+    if (prop.key === "toxicity_class") return { Low: "#10B981", Moderate: "#F59E0B", High: "#EA580C", Severe: "#DC2626", Radiotoxic: "#9333EA" };
+    if (prop.key === "biological_role") return { "Bulk Essential": "#2563EB", "Trace Essential": "#0D9488", Beneficial: "#65A30D", "Non-Essential": "#64748B", Toxic: "#DC2626" };
     if (prop.key === "alloy_compatibility") return { Miedema: "#2563EB", "Hume-Rothery": "#0D9488" };
     if (prop.type === "space_group" || prop.key === "crystal_system") return CRYSTAL_SYSTEM_COLORS;
+    if (prop.type === "econf" || prop.key === "block") return BLOCK_COLORS;
     const cats = [...new Set(ELEMENTS.map((e) => e[prop.key]).filter((v) => v != null && v !== "").map(String))].sort();
     return Object.fromEntries(cats.map((c, i) => [c, CAT_PALETTE[i % CAT_PALETTE.length]]));
   }
@@ -1087,11 +1218,16 @@
     if (!prop.params || !prop.params.length) {
       if (prop.key === "std_reduction_potential") return { value: elem[prop.key], meta: elem.redox_couple || "" };
       if (prop.key === "nmr_active") return { value: elem[prop.key], meta: elem.nmr_isotope || "" };
+      if (prop.key === "dominant_isotope_abundance") return { value: elem[prop.key], meta: elem.dominant_isotope || "" };
       return { value: elem[prop.key], meta: "" };
     }
     const pvals = getPropParams(prop);
     if (prop.param_kind === "variant") {
-      return { value: elem[pvals[prop.params[0].id]], meta: "" };
+      const vkey = pvals[prop.params[0].id];
+      const meta = vkey === "dominant_isotope_abundance"
+        ? (elem.dominant_isotope || "")
+        : (vkey === "std_reduction_potential" ? (elem.redox_couple || "") : (vkey === "nmr_active" ? (elem.nmr_isotope || "") : ""));
+      return { value: elem[vkey], meta };
     }
     if (prop.param_kind === "temperature") {
       const T = Number(pvals.temp_k ?? 298);
@@ -1156,8 +1292,12 @@
 
   function resolveValue(elem, prop) {
     const res = resolveRawValue(elem, prop);
-    if (prop.unit && res.value != null && !Number.isNaN(Number(res.value))) {
-      const conv = convertUnitValue(res.value, prop.unit);
+    if (prop.type === "econf" && res.value && getPropParams(prop).view !== "electron_shells_str") {
+      return { value: fmtEconf(res.value, false), meta: res.meta };
+    }
+    const u = propUnit(prop);
+    if (u && res.value != null && !Number.isNaN(Number(res.value))) {
+      const conv = convertUnitValue(res.value, u);
       if (conv !== res.value) return { value: conv, meta: res.meta };
     }
     return res;
@@ -1191,7 +1331,10 @@
     if (prop.type !== "numeric") return [null, null];
     const sub = state.scopeMode === "subset" && state.selectedZs.length > 0;
     const pool = sub ? state.selectedZs.map((z) => BY_Z[z]) : ELEMENTS;
-    const vals = pool.map((e) => resolveValue(e, prop).value).filter((v) => v != null);
+    const oxAll = isOxAllMode(prop);
+    const vals = pool
+      .map((e) => (oxAll ? textVariantColorVal(e, prop) : resolveValue(e, prop).value))
+      .filter((v) => v != null && typeof v === "number" && Number.isFinite(v));
     let [vmin, vmax] = computeBounds(vals, state.logScale, Boolean(prop.signed) && (state.colormap === "bwr" || state.colormap === "coolwarm"));
     if (vmin != null && vmax != null) {
       autoColorMeta = { vmin, vmax, step: computeSmartStep(vmin, vmax) };
@@ -1223,10 +1366,11 @@
     }
     let html = "";
     for (const [grp, list] of byGroup.entries()) {
-      html += `<optgroup label="${esc(grp)}">`;
+      // WebKitGTK passes <optgroup label> through GTK Pango markup where unescaped '&' breaks rendering
+      const safeGrp = String(grp).replace(/\s*&\s*/g, " / ");
+      html += `<optgroup label="${esc(safeGrp)}">`;
       for (const p of list) {
-        const u = propUnit(p);
-        const suffix = u ? ` (${u})` : (p.type !== "numeric" ? " · Discrete" : "");
+        const suffix = p.type !== "numeric" ? " · Discrete" : "";
         const title = PROP_DESCRIPTIONS[p.key] || p.label;
         html += `<option value="${esc(p.key)}" title="${esc(title)}"${p.key === selectedKey ? " selected" : ""}>${esc(p.short + suffix)}</option>`;
       }
@@ -1265,7 +1409,7 @@
       return true;
     }
     if (!state.fltValCat) return true;
-    const raw = prop.type === "space_group" ? e.crystal_system : resolveValue(e, prop).value;
+    const raw = prop.type === "space_group" ? e.crystal_system : (prop.type === "econf" ? e.block : resolveValue(e, prop).value);
     return String(raw ?? "") === state.fltValCat;
   }
 
@@ -1595,18 +1739,18 @@
       const curDisp = Math.round(tempFromK(curK));
       const unitLbl = tempUnitLabel();
       const presets = state.tempUnit === "C"
-        ? [["-196°C", 77], ["25°C", 298], ["1200°C", 1473], ["2700°C", 2973]]
+        ? [["-196°C", 77, "Liquid N₂ (77 K)"], ["25°C", 298, "Room temperature (298 K)"], ["727°C", 1000, "Furnace (1000 K)"], ["1727°C", 2000, "Molten steel (2000 K)"], ["3227°C", 3500, "Refractory (3500 K)"]]
         : (state.tempUnit === "F"
-          ? [["-321°F", 77], ["77°F", 298], ["2000°F", 1366], ["5000°F", 3033]]
-          : [["77K", 77], ["1500K", 1500], ["3000K", 3000]]);
+          ? [["-321°F", 77, "Liquid N₂ (77 K)"], ["77°F", 298, "Room temperature (298 K)"], ["1340°F", 1000, "Furnace (1000 K)"], ["3140°F", 2000, "Molten steel (2000 K)"], ["5840°F", 3500, "Refractory (3500 K)"]]
+          : [["77K", 77, "Liquid N₂"], ["298K", 298, "Room temperature (STP)"], ["1000K", 1000, "Furnace (alkalis & Al molten)"], ["2000K", 2000, "Molten steel (Fe/Cu/Ti molten)"], ["3500K", 3500, "Refractory (only W/C/Re/Os/Ta solid)"]]);
       host.innerHTML = `
         <span class="param-scope-tag">Options</span>
         <span class="param-label">T</span>
         <input id="temp-slider" class="temp-slider" type="range" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
         <input id="temp-num" class="input temp-num" type="number" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
         <span class="clip-sep">${unitLbl}</span>
-        <button type="button" class="btn small reset-mini-btn" data-tk="298" title="Reset to room temp">↺</button>
-        ${presets.map(([lbl, tk]) => `<button type="button" class="btn small" data-tk="${tk}">${lbl}</button>`).join("")}
+        <button type="button" class="btn small reset-mini-btn" data-tk="298" title="Reset to room temp (298 K)">↺</button>
+        ${presets.map(([lbl, tk, tip]) => `<button type="button" class="btn small" data-tk="${tk}" title="${tip}">${lbl}</button>`).join("")}
       `;
       const setTK = (valK, live = false) => {
         const clamped = Math.max(0, Math.min(6000, Math.round(Number(valK) || 0)));
@@ -1782,6 +1926,10 @@
     const prop = currentProp();
     const isNum = prop.type === "numeric";
     const isSG = prop.type === "space_group";
+    const isEconf = prop.type === "econf";
+    const isOxAll = isOxAllMode(prop);
+    const isSignedOx = isSignedOxMode(prop);
+    const isHalfLife = prop.key === "longest_half_life_s";
     const subActive = state.scopeMode === "subset" && state.selectedZs.length > 0;
     const selSet = new Set(state.selectedZs);
     const [vmin, vmax] = activeBounds(prop);
@@ -1815,7 +1963,7 @@
         tile.style.background = "var(--tile-dim)";
         tile.style.color = "var(--tile-dim-fg)";
         tile.dataset.norm = "";
-        valEl.textContent = isSG ? (e.space_group_hm || "—") : (isNum ? fmtNum(raw, prop.decimals) : (raw || "—"));
+        valEl.textContent = isSG ? (e.space_group_hm || "—") : (isEconf ? fmtEconf(raw, true) : (isOxAll ? (raw || "—") : (isSignedOx ? fmtSignedOx(raw) : (isNum ? fmtNum(raw, prop.decimals) : (raw || "—")))));
         continue;
       }
       if (!hasVal) {
@@ -1828,16 +1976,22 @@
       }
       if (!isNum) {
         ballEl.className = "tile-ball hidden";
-        const bg = catColors[isSG ? e.crystal_system : String(raw)] || "#64748B";
+        const nmrIso = isNmrIsoMode(prop);
+        const bg = catColors[isSG ? e.crystal_system : (isEconf ? e.block : (nmrIso ? e.nmr_active : String(raw)))] || "#64748B";
         tile.style.background = bg;
         tile.style.color = contrastText(bg);
         tile.dataset.norm = "";
-        valEl.textContent = isSG ? e.space_group_hm : String(raw).slice(0, 7);
+        valEl.textContent = isSG
+          ? e.space_group_hm
+          : (isEconf
+            ? (getPropParams(prop).view === "electron_shells_str" ? String(raw).replace(/,\s*/g, ",") : fmtEconf(raw, true))
+            : (nmrIso ? String(raw).split(" ")[0] : String(raw).slice(0, 7)));
         continue;
       }
 
-      const t = normalizeVal(raw, vmin, vmax, state.logScale);
-      valEl.textContent = fmtNum(raw, prop.decimals);
+      const numForColor = isOxAll ? textVariantColorVal(e, prop) : raw;
+      const t = normalizeVal(numForColor, vmin, vmax, state.logScale);
+      valEl.textContent = isOxAll ? String(raw) : (isSignedOx ? fmtSignedOx(raw) : (isHalfLife ? fmtHalfLife(raw) : fmtNum(raw, prop.decimals)));
       if (t == null) {
         ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-empty)";
@@ -2091,6 +2245,7 @@
         const cat = sw.dataset.cat;
         const matchZs = ELEMENTS.filter((e) => {
           if (prop.type === "space_group") return String(e.crystal_system) === cat;
+          if (prop.type === "econf") return String(e.block) === cat;
           return String(resolveValue(e, prop).value) === cat;
         }).map((e) => e.z);
         if (ev.shiftKey && !SINGLE_SELECT_PROPS.has(prop.key)) {
@@ -2314,7 +2469,8 @@
       return;
     }
 
-    if (prop.type === "numeric" && state.sortMode === "value") {
+    const oxAll = isOxAllMode(prop);
+    if (prop.type === "numeric" && !oxAll && state.sortMode === "value") {
       items.sort((a, b) => (a.val == null ? 1 : b.val == null ? -1 : Number(b.val) - Number(a.val)));
     } else {
       items.sort((a, b) => a.z - b.z);
@@ -2322,12 +2478,20 @@
 
     const wrap = document.createElement("div");
     wrap.className = "bar-chart";
-    if (prop.type !== "numeric") {
-      const catColors = getCategoryColors(prop);
+    if (prop.type !== "numeric" || oxAll) {
+      const catColors = oxAll ? {} : getCategoryColors(prop);
+      const [cmin, cmax] = oxAll ? activeBounds(prop) : [null, null];
       wrap.innerHTML = items.map((it) => {
         const vstr = it.val || "Unknown";
-        const bg = catColors[prop.type === "space_group" ? it.elem.crystal_system : String(vstr)] || "#64748B";
-        return `<div class="bar-row" data-z="${it.z}" title="Click to inspect ${it.sym}"><button type="button" class="row-del-btn" data-rm="${it.z}" title="Remove ${it.sym}">×</button><div class="bar-lbl">${it.sym} (${it.z})</div><div><span class="cat-pill-bar" style="background:${bg};color:${contrastText(bg)}">${esc(vstr)}</span></div><div class="bar-num"></div></div>`;
+        let bg = "#64748B";
+        if (oxAll) {
+          const t = normalizeVal(textVariantColorVal(it.elem, prop), cmin, cmax, false);
+          bg = t != null ? interpolateCmap(state.colormap, t) : "#64748B";
+        } else {
+          bg = catColors[prop.type === "space_group" ? it.elem.crystal_system : (prop.type === "econf" ? it.elem.block : String(vstr))] || "#64748B";
+        }
+        const disp = prop.type === "econf" ? fmtEconf(vstr, false) : vstr;
+        return `<div class="bar-row" data-z="${it.z}" title="Click to inspect ${it.sym}"><button type="button" class="row-del-btn" data-rm="${it.z}" title="Remove ${it.sym}">×</button><div class="bar-lbl">${it.sym} (${it.z})</div><div><span class="cat-pill-bar" style="background:${bg};color:${contrastText(bg)}">${esc(disp)}</span></div><div class="bar-num"></div></div>`;
       }).join("");
     } else {
       const valid = items.filter((it) => it.val != null);
@@ -3056,40 +3220,66 @@
     persistSettings();
   }
 
-  // Draggable Dock & Split-Pane Splitters
+  // Draggable Dock & Split-Pane Splitters (rAF-throttled, cached bounds, deferred SVG redraw)
   const splitter = $("dock-splitter");
   const paneSplitter = $("pane-splitter");
   let dragSplitter = null; // "dock" | "pane" | null
-  splitter.addEventListener("mousedown", (ev) => { dragSplitter = "dock"; splitter.classList.add("dragging"); ev.preventDefault(); });
-  paneSplitter.addEventListener("mousedown", (ev) => { dragSplitter = "pane"; paneSplitter.classList.add("dragging"); ev.preventDefault(); });
-  paneSplitter.addEventListener("dblclick", () => { state.splitRatio = 0.5; syncLayout(); persistSettings(); });
-  document.addEventListener("mousemove", (ev) => {
-    if (!dragSplitter) return;
+  let dragRect = null;
+  let dragRaf = 0;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  function beginSplitterDrag(kind, ev) {
+    dragSplitter = kind;
+    dragRect = (kind === "dock" ? $("workspace") : $("panel-area")).getBoundingClientRect();
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+    (kind === "dock" ? splitter : paneSplitter).classList.add("dragging");
+    const isRow = (kind === "dock") === (state.dockPosition === "bottom");
+    document.body.classList.add("is-resizing", isRow ? "resizing-row" : "resizing-col");
+    ev.preventDefault();
+  }
+
+  function applySplitterFrame() {
+    dragRaf = 0;
+    if (!dragSplitter || !dragRect) return;
     if (dragSplitter === "dock") {
-      const wsRect = $("workspace").getBoundingClientRect();
       if (state.dockPosition === "bottom") {
-        state.panelSize = Math.max(180, Math.min(wsRect.height - 220, Math.round(wsRect.bottom - ev.clientY)));
+        state.panelSize = Math.max(180, Math.min(dragRect.height - 220, Math.round(dragRect.bottom - dragLastY)));
       } else if (state.dockPosition === "left") {
-        state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(ev.clientX - wsRect.left)));
+        state.panelSize = Math.max(280, Math.min(dragRect.width - 360, Math.round(dragLastX - dragRect.left)));
       } else {
-        state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(wsRect.right - ev.clientX)));
+        state.panelSize = Math.max(280, Math.min(dragRect.width - 360, Math.round(dragRect.right - dragLastX)));
       }
       $("panel-area").style.flexBasis = `${state.panelSize}px`;
     } else {
-      const pr = $("panel-area").getBoundingClientRect();
       const raw = state.dockPosition === "bottom"
-        ? (ev.clientX - pr.left) / (pr.width || 1)
-        : (ev.clientY - pr.top) / (pr.height || 1);
+        ? (dragLastX - dragRect.left) / (dragRect.width || 1)
+        : (dragLastY - dragRect.top) / (dragRect.height || 1);
       state.splitRatio = Math.max(0.2, Math.min(0.8, Math.round(raw * 1000) / 1000));
       $("pane-0").style.flex = `${state.splitRatio} 1 0`;
       $("pane-1").style.flex = `${1 - state.splitRatio} 1 0`;
     }
+  }
+
+  splitter.addEventListener("mousedown", (ev) => beginSplitterDrag("dock", ev));
+  paneSplitter.addEventListener("mousedown", (ev) => beginSplitterDrag("pane", ev));
+  paneSplitter.addEventListener("dblclick", () => { state.splitRatio = 0.5; syncLayout(); persistSettings(); });
+  document.addEventListener("mousemove", (ev) => {
+    if (!dragSplitter) return;
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+    if (!dragRaf) dragRaf = requestAnimationFrame(applySplitterFrame);
   });
   document.addEventListener("mouseup", () => {
     if (!dragSplitter) return;
+    if (dragRaf) { cancelAnimationFrame(dragRaf); applySplitterFrame(); }
     dragSplitter = null;
+    dragRect = null;
     splitter.classList.remove("dragging");
     paneSplitter.classList.remove("dragging");
+    document.body.classList.remove("is-resizing", "resizing-row", "resizing-col");
+    window.dispatchEvent(new Event("litept:resize-end"));
     persistSettings();
   });
 
@@ -3977,7 +4167,226 @@
     if (mb?._diagRO) { mb._diagRO.disconnect(); mb._diagRO = null; }
   });
   bindModal("sources-modal", ["close-sources-btn"]);
+  bindModal("updates-modal", ["close-updates-btn"]);
   bindModal("shortcuts-modal", ["shortcuts-close-btn"], () => { recordingShortcutId = null; });
+
+  // ---- About & OS-Aware Software Updates ----
+  const updateState = {
+    checking: false,
+    installing: false,
+    result: null,
+    installResult: null,
+  };
+
+  const verLabel = $("updates-ver-label");
+  if (verLabel) verLabel.textContent = `v${BOOT.version || "1.0.0"}`;
+
+  function fmtBytes(n) {
+    if (!n || n <= 0) return "";
+    if (n >= 1048576) return `${(n / 1048576).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(n / 1024))} KB`;
+  }
+
+  function formatReleaseNotesHtml(md) {
+    const raw = String(md || "").trim();
+    if (!raw) return `<div style="color:var(--muted)">No release notes provided for this release.</div>`;
+    const lines = raw.split(/\r?\n/);
+    const out = [];
+    let inList = false;
+    const inlineFmt = (s) => esc(s)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    for (const line of lines) {
+      const t = line.trim();
+      if (!t) {
+        if (inList) { out.push("</ul>"); inList = false; }
+        continue;
+      }
+      if (/^#{1,3}\s+/.test(t)) {
+        if (inList) { out.push("</ul>"); inList = false; }
+        out.push(`<h4>${inlineFmt(t.replace(/^#{1,3}\s+/, ""))}</h4>`);
+      } else if (/^[-*•]\s+/.test(t)) {
+        if (!inList) { out.push("<ul>"); inList = true; }
+        out.push(`<li>${inlineFmt(t.replace(/^[-*•]\s+/, ""))}</li>`);
+      } else {
+        if (inList) { out.push("</ul>"); inList = false; }
+        out.push(`<div>${inlineFmt(t)}</div>`);
+      }
+    }
+    if (inList) out.push("</ul>");
+    return out.join("");
+  }
+
+  function renderUpdatesModal() {
+    const body = $("updates-body");
+    const sub = $("updates-subtitle");
+    const checkBtn = $("updates-check-btn");
+    if (!body) return;
+    const curVer = BOOT.version || "1.0.0";
+    const platLabel = BOOT.platformPackage?.label || (IS_NATIVE_SHELL ? BOOT.platform : "Web App");
+    if (sub) sub.textContent = `Installed: LitePT v${curVer} · ${platLabel}`;
+    if (checkBtn) {
+      checkBtn.disabled = updateState.checking || updateState.installing;
+      checkBtn.textContent = updateState.checking ? "Checking…" : "Check Now";
+    }
+
+    const r = updateState.result;
+    const ir = updateState.installResult;
+    let html = "";
+
+    if (updateState.checking) {
+      html += `<div class="update-banner"><span>Checking GitHub Releases for newer versions…</span></div>`;
+    } else if (!r) {
+      html += `<div class="update-banner"><span>Click <strong>Check Now</strong> to check GitHub Releases for updates and release notes.</span></div>`;
+    } else if (!r.ok) {
+      html += `<div class="update-banner is-error"><span>${esc(r.error || "Update check failed.")}</span></div>`;
+    } else if (r.updateAvailable) {
+      const pub = r.publishedAt ? ` · ${r.publishedAt.slice(0, 10)}` : "";
+      html += `<div class="update-banner has-update"><div><strong>Update available: LitePT v${esc(r.latestVersion)}</strong><div style="font-size:11px;color:var(--muted)">Installed v${esc(curVer)}${esc(pub)}</div></div></div>`;
+      html += `<div class="update-notes">${formatReleaseNotesHtml(r.notes)}</div>`;
+      html += `<div class="update-actions">`;
+      if (IS_NATIVE_SHELL && r.asset) {
+        const sz = fmtBytes(r.asset.size);
+        const shaNote = r.asset.sha256 ? " (SHA-256 verified)" : "";
+        html += `<button type="button" id="upd-install-btn" class="btn small active-flt" ${updateState.installing ? "disabled" : ""}>${updateState.installing ? "Downloading…" : `⤓ Download & Install ${esc(r.platform?.label || r.asset.name)}${sz ? ` · ${sz}` : ""}`}</button>`;
+        if (shaNote) html += `<span style="font-size:11px;color:var(--muted)">✓ SHA-256 verified</span>`;
+      }
+      html += `<button type="button" id="upd-open-release-btn" class="btn small">Release Page ↗</button>`;
+      if (state.skippedVersion !== r.latestVersion) {
+        html += `<button type="button" id="upd-skip-btn" class="btn small">Skip v${esc(r.latestVersion)}</button>`;
+      }
+      html += `</div>`;
+    } else {
+      html += `<div class="update-banner"><div><strong>You're up to date!</strong><div style="font-size:11px;color:var(--muted)">LitePT v${esc(curVer)} is the latest release (v${esc(r.latestVersion)}).</div></div></div>`;
+      if (r.notes) html += `<div class="update-notes">${formatReleaseNotesHtml(r.notes)}</div>`;
+    }
+
+    if (ir) {
+      if (ir.ok) {
+        const verTag = ir.sha256Verified ? " (SHA-256 verified)" : "";
+        html += `<div class="update-banner has-update"><div><strong>Downloaded ${esc(ir.filename)}</strong>${esc(verTag)}<div style="font-size:11px;color:var(--muted)">Saved to ${esc(ir.path)}${ir.launched ? " · Opened with system installer." : ""}</div></div></div>`;
+        if (ir.installCmd) {
+          html += `<div class="update-cmd-box"><code>${esc(ir.installCmd)}</code><button type="button" id="upd-copy-cmd-btn" class="btn small">Copy</button></div>`;
+        }
+      } else {
+        html += `<div class="update-banner is-error"><span>${esc(ir.error || "Download failed.")}</span></div>`;
+      }
+    }
+
+    html += `<div class="update-footer">`;
+    if (IS_NATIVE_SHELL) {
+      html += `<label class="chk-label"><input type="checkbox" id="upd-auto-chk" ${state.autoCheckUpdates ? "checked" : ""} /><span>Auto-check on startup (daily)</span></label>`;
+    } else {
+      html += `<span>Web App · Always latest build</span>`;
+    }
+    html += `<div style="display:flex;gap:8px"><button type="button" id="upd-changelog-btn" class="btn small">Changelog ↗</button><button type="button" id="upd-issue-btn" class="btn small">Report Issue ↗</button></div>`;
+    html += `</div>`;
+
+    body.innerHTML = html;
+
+    $("upd-install-btn")?.addEventListener("click", () => {
+      if (!r?.asset || updateState.installing) return;
+      updateState.installing = true;
+      updateState.installResult = null;
+      renderUpdatesModal();
+      postNative(
+        "install_update",
+        { url: r.asset.url, filename: r.asset.name, sha256: r.asset.sha256 || "" },
+        (fn) => fn(r.asset.url, r.asset.name, r.asset.sha256 || ""),
+        () => nativeOpenUrl(r.asset.url)
+      );
+    });
+    $("upd-open-release-btn")?.addEventListener("click", () => nativeOpenUrl(r?.releaseUrl || "https://github.com/SWeav02/litept/releases/latest"));
+    $("upd-skip-btn")?.addEventListener("click", () => {
+      if (!r?.latestVersion) return;
+      state.skippedVersion = r.latestVersion;
+      $("updates-dot")?.classList.add("hidden");
+      persistSettings();
+      renderUpdatesModal();
+      setStatus(`Skipped update notification for v${r.latestVersion}.`);
+    });
+    $("upd-copy-cmd-btn")?.addEventListener("click", () => {
+      if (ir?.installCmd) nativeCopy(ir.installCmd, "Copied install command to clipboard.");
+    });
+    $("upd-auto-chk")?.addEventListener("change", (ev) => {
+      state.autoCheckUpdates = ev.target.checked;
+      persistSettings();
+    });
+    $("upd-changelog-btn")?.addEventListener("click", () => nativeOpenUrl("https://github.com/SWeav02/litept/blob/main/CHANGELOG.md"));
+    $("upd-issue-btn")?.addEventListener("click", () => nativeOpenUrl("https://github.com/SWeav02/litept/issues/new/choose"));
+  }
+
+  function handleUpdateResult(res, manual = false) {
+    updateState.checking = false;
+    updateState.result = res;
+    if (res?.ok) {
+      state.lastUpdateCheck = Date.now();
+      persistSettings();
+      const showDot = Boolean(res.updateAvailable && res.latestVersion !== state.skippedVersion);
+      $("updates-dot")?.classList.toggle("hidden", !showDot);
+      if (showDot && !manual) {
+        setStatus(`Update available: LitePT v${res.latestVersion} — click v${BOOT.version || "1.0.0"} to view release notes.`);
+      }
+    }
+    if (!$("updates-modal")?.classList.contains("hidden")) renderUpdatesModal();
+  }
+
+  window.__liteptUpdateResult = (res) => handleUpdateResult(res, false);
+  window.__liteptInstallResult = (res) => {
+    updateState.installing = false;
+    updateState.installResult = res;
+    renderUpdatesModal();
+    if (res?.ok) setStatus(`Downloaded ${res.filename} to ${res.path}`);
+  };
+
+  function compareSemver(a, b) {
+    const pa = String(a || "").replace(/^v/i, "").split("-")[0].split(".").map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || "").replace(/^v/i, "").split("-")[0].split(".").map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  }
+
+  function triggerUpdateCheck(manual = false) {
+    if (updateState.checking) return;
+    updateState.checking = true;
+    if (manual) renderUpdatesModal();
+    const handled = postNative(
+      "check_updates",
+      {},
+      (fn) => fn(),
+      () => {
+        fetch("https://api.github.com/repos/SWeav02/litept/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
+          .then((resp) => { if (!resp.ok) throw new Error(`HTTP ${resp.status}`); return resp.json(); })
+          .then((data) => {
+            const latest = String(data.tag_name || "").replace(/^v/i, "");
+            handleUpdateResult({
+              ok: true,
+              currentVersion: BOOT.version || "1.0.0",
+              latestVersion: latest,
+              updateAvailable: compareSemver(latest, BOOT.version || "1.0.0") > 0,
+              publishedAt: data.published_at || "",
+              releaseUrl: data.html_url || "https://github.com/SWeav02/litept/releases/latest",
+              notes: String(data.body || "").slice(0, 1800),
+              platform: { label: "Web App" },
+              asset: null,
+            }, manual);
+          })
+          .catch((err) => handleUpdateResult({ ok: false, error: `Unable to check for updates (${err.message || err})` }, manual));
+      }
+    );
+    if (handled && manual) renderUpdatesModal();
+  }
+
+  $("updates-btn")?.addEventListener("click", () => {
+    closeAllPopovers();
+    $("updates-modal").classList.remove("hidden");
+    renderUpdatesModal();
+    if (!updateState.result && !updateState.checking) triggerUpdateCheck(true);
+  });
+  $("updates-check-btn")?.addEventListener("click", () => triggerUpdateCheck(true));
 
   $("shortcuts-btn")?.addEventListener("click", openShortcutsModal);
   $("status-shortcuts-btn")?.addEventListener("click", openShortcutsModal);
@@ -4004,9 +4413,112 @@
     }
   });
 
+  // ---- Modern App Preferences (Font, Safe Scale, Precision, Contrast, Motion, Reset) ----
+  const FONT_STACKS = {
+    system: '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif',
+    sans: '"Inter", "Liberation Sans", "Helvetica Neue", Arial, sans-serif',
+    serif: 'Georgia, "Liberation Serif", "Times New Roman", serif',
+    mono: '"JetBrains Mono", "Fira Code", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  };
+  const FONT_SCALES = { compact: 0.88, normal: 1.0, large: 1.15, xlarge: 1.3 };
+
+  function applyPreferences() {
+    const root = document.documentElement;
+    root.style.setProperty("--ui-font", FONT_STACKS[state.fontFamily] || FONT_STACKS.system);
+    root.style.setProperty("--font-scale", String(FONT_SCALES[state.fontScale] || 1.0));
+    document.body.dataset.font = state.fontFamily;
+    document.body.classList.toggle("high-contrast", Boolean(state.highContrast));
+    document.body.classList.toggle("reduced-motion", Boolean(state.reducedMotion));
+
+    if ($("font-family-select")) $("font-family-select").value = state.fontFamily;
+    document.querySelectorAll("#font-scale-group .seg-btn").forEach((b) =>
+      b.classList.toggle("active", b.dataset.fscale === state.fontScale)
+    );
+    document.querySelectorAll("#precision-group .seg-btn").forEach((b) =>
+      b.classList.toggle("active", b.dataset.prec === state.numPrecision)
+    );
+    if ($("high-contrast-chk")) $("high-contrast-chk").checked = Boolean(state.highContrast);
+    if ($("reduced-motion-chk")) $("reduced-motion-chk").checked = Boolean(state.reducedMotion);
+    if ($("prefs-auto-update-chk")) $("prefs-auto-update-chk").checked = Boolean(state.autoCheckUpdates);
+    if ($("prefs-auto-update-row")) $("prefs-auto-update-row").classList.toggle("hidden", !IS_NATIVE_SHELL);
+  }
+
+  $("font-family-select")?.addEventListener("change", () => {
+    state.fontFamily = $("font-family-select").value;
+    applyPreferences();
+    persistSettings();
+  });
+  document.querySelectorAll("#font-scale-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.fontScale = b.dataset.fscale;
+    applyPreferences();
+    persistSettings();
+  }));
+  document.querySelectorAll("#precision-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.numPrecision = b.dataset.prec;
+    applyPreferences();
+    renderAll();
+    persistSettings();
+  }));
+  $("high-contrast-chk")?.addEventListener("change", () => {
+    state.highContrast = $("high-contrast-chk").checked;
+    applyPreferences();
+    persistSettings();
+  });
+  $("reduced-motion-chk")?.addEventListener("change", () => {
+    state.reducedMotion = $("reduced-motion-chk").checked;
+    applyPreferences();
+    persistSettings();
+  });
+  $("prefs-auto-update-chk")?.addEventListener("change", () => {
+    state.autoCheckUpdates = $("prefs-auto-update-chk").checked;
+    persistSettings();
+  });
+  $("reset-all-settings-btn")?.addEventListener("click", () => {
+    Object.assign(state, {
+      property: "electronegativity",
+      propParams: {},
+      colormap: "viridis",
+      reverseCmap: false,
+      useColor: true,
+      useSize: false,
+      sizeShape: "sphere",
+      baseColorMode: "series",
+      baseColorCustom: "#3b82f6",
+      logScale: false,
+      colorMin: "",
+      colorMax: "",
+      scopeMode: "bulk",
+      themeMode: "auto",
+      tempUnit: "K",
+      pressUnit: "GPa",
+      energyUnit: "auto",
+      distUnit: "auto",
+      fontFamily: "system",
+      fontScale: "normal",
+      numPrecision: "auto",
+      highContrast: false,
+      reducedMotion: false,
+      autoCheckUpdates: true,
+      shortcuts: { ...DEFAULT_SHORTCUTS },
+    });
+    initControls();
+    applyPreferences();
+    syncShortcutHints();
+    applyTheme();
+    renderAll();
+    persistSettings();
+    setStatus("All settings reset to defaults.");
+  });
+
   // Boot!
   initControls();
+  applyPreferences();
   syncShortcutHints();
   applyTheme();
   renderAll();
+
+  // Non-blocking background update check (native desktop only, at most once every 24h)
+  if (IS_NATIVE_SHELL && state.autoCheckUpdates && (Date.now() - state.lastUpdateCheck > 86400000)) {
+    setTimeout(() => triggerUpdateCheck(false), 2500);
+  }
 })();

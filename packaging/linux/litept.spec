@@ -18,7 +18,7 @@ Visualize heatmaps and proportional-ball charts of 70+ elemental, structural,
 and solid-state properties across all 118 elements, including crystal-system
 grouped space groups, side-by-side comparison tables, session persistence,
 built-in scientific citations, live OS light/dark theme sync, and CSV export.
-Uses the OS-maintained WebKitGTK WebView with an embedded 23 KB dataset.
+Uses the OS-maintained WebKitGTK WebView with an embedded 36 KB dataset.
 
 %prep
 %setup -q
@@ -34,6 +34,7 @@ mkdir -p %{buildroot}/usr/share/icons/hicolor/scalable/apps
 mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
 
 cp -a src/litept %{buildroot}/usr/share/litept/litept
+python3 scripts/build_web.py --compact-dir %{buildroot}/usr/share/litept/litept/web
 
 cat > %{buildroot}/usr/bin/litept << 'EOF'
 #!/usr/bin/env bash

@@ -28,19 +28,23 @@
 
 <p>
   <strong>An ultra-lightweight, offline periodic table visualizer &amp; materials property explorer.</strong><br />
-  118 elements · 67+ elemental, structural &amp; solid-state properties · Instant startup · Works completely offline
+  118 elements · 60+ curated property groups (80+ metrics) · Instant startup · Works completely offline
 </p>
 
 </div>
 
 ---
 
+## About
+
+LitePT is a small project I built out because of my frustrations with the various periodic table viewers online and elsewhere. In particular, I found that when I was looking up the table, what I really wanted was to be able to compare elements side by side, usually across several properties. This is such a simple idea, that I figured I would just do it myself, and thus LitePT was born. The project then became a challenge to see how much functionality I could fit into it while retainign a simple uncluttered interface and the smallest possible package size. If you use it, I hope you enjoy!
+
 ## Preview
 
 <table>
   <tr>
-    <td align="center"><strong>Full Periodic Table</strong> — Covalent Radius</td>
-    <td align="center"><strong>Side Panel &amp; Interactive Plots</strong> — Cohesive Energy vs. Melting Point</td>
+    <td align="center"><strong>Full Periodic Table</strong></td>
+    <td align="center"><strong>Side Panel &amp; Interactive Plots</strong></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/full-table.png" alt="LitePT Full Periodic Table View" /></td>
@@ -53,10 +57,10 @@
 ## What It Does
 
 - **Full-Screen Periodic Table Visualization**: Cycle between **Heatmap**, **Proportional Size** (spheres, circles, squares, bars, diamonds), and **Color + Size** modes, with Log10 scaling, interactive colorbar range clipping, and clickable Group/Period/Series headers.
-- **67+ Properties with Live Unit Conversion**: Explore atomic/ionic/covalent radii, melting/boiling points, ionization energies, electronegativity scales, elastic moduli, superconducting $T_c$, space groups, X-ray lines, NMR activity, neutron cross-sections, and supply/pricing metrics—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
+- **60+ Parameterized Property Groups (80+ Metrics) with Live Unit Conversion**: Explore atomic/ionic/covalent radii, electron configurations & shells, oxidation states, melting/boiling points, ionization energies, electronegativity scales, elastic moduli, hardness (Mohs/Vickers/Brinell), Fermi energy, enthalpy & heat capacity, magnetic susceptibility, superconducting $T_c$, space groups, X-ray lines, stable isotopes & abundances, half-lives, NMR activity, neutron cross-sections, toxicity/exposure limits, biological roles, and abundance/supply risk—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
 - **Collapsible Dock Panel (Left, Right, or Bottom)**: Toggle the workspace panel (`Ctrl+J`) for an **Element Inspector** (clickable properties with range sparkbars), **Interactive Plots** (Bar, X vs. Y Scatter, Periodic Trend, Histogram, Group Box Plot with box-zoom, pan, wheel-zoom, and full-screen expand), **Comparison Table**, and **Thermodynamic Models** (Pourbaix $E\text{–pH}$, $P\text{–}T$ Phase, Vapor Pressure, Debye $C_v(T)$, and Hume–Rothery/Miedema Alloy Phase diagrams).
 - **Smart Omnibox & Formula Search**: Press `/` to search elements, properties, groups, or periods—or type chemical formulas like `Fe2O3`, `LiCoO2`, or `Ti6Al4V` to compute molar mass and select constituent elements in one step.
-- **Offline, Tiny & Customizable**: ~50 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
+- **Offline, Tiny & Customizable**: ~120 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
 
 ---
 
@@ -64,13 +68,13 @@
 
 Use **LitePT** directly in your browser at [**sweav02.github.io/litept**](https://sweav02.github.io/litept/), or download the offline desktop app from the [**Releases page**](https://github.com/SWeav02/litept/releases/latest):
 
-- **Debian / Ubuntu** (`.deb`, ~50 KB): `sudo apt install ./litept_*_all.deb`
-- **Fedora / RHEL** (`.rpm`, ~50 KB): `sudo dnf install ./litept-*.noarch.rpm`
-- **Arch Linux** (`.pkg.tar.zst`, ~50 KB): `sudo pacman -U ./litept-*.pkg.tar.zst`
+- **Debian / Ubuntu** (`.deb`, ~120 KB): `sudo apt install ./litept_*_all.deb`
+- **Fedora / RHEL** (`.rpm`, ~120 KB): `sudo dnf install ./litept-*.noarch.rpm`
+- **Arch Linux** (`.pkg.tar.zst`, ~120 KB): `sudo pacman -U ./litept-*.pkg.tar.zst`
 - **macOS** (`.dmg`, ~10–14 MB): Open the `.dmg` and drag **LitePT** into **Applications** (right-click → Open on first launch).
 - **Windows** (`.exe`, ~10–12 MB): Run `litept-<version>-windows-setup.exe` (per-user install; no admin prompt required).
 - **From Source**: `PYTHONPATH=src python3 -m litept` (on Windows/macOS, `pip install pywebview` first).
 
 ---
 
-*Missing a property? Submit a [Dataset Request](https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml). Released under the [MIT License](LICENSE); full scientific citations are available inside the app via **`ⓘ Sources`**. Verify critical values against primary literature before safety-critical or publication use.*
+*Missing a property? Submit a [Dataset Request](https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml). Released under the [MIT License](LICENSE); full scientific citations are available inside the app via **`ⓘ Sources`**. Google Gemini Neon was used to develop this package. Verify critical values against primary literature before safety-critical or publication use.*

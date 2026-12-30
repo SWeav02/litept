@@ -44,6 +44,19 @@ def test_html_bundle_contains_ui_and_data() -> None:
     assert "cols-modal" in html
 
 
+def test_all_properties_have_help_descriptions() -> None:
+    import re
+    from litept.data import load_element_database
+
+    _, properties = load_element_database()
+    app_js = (Path(__file__).resolve().parent.parent / "src" / "litept" / "web" / "app.js").read_text(encoding="utf-8")
+    m = re.search(r"const PROP_DESCRIPTIONS = \{(.*?)\n  \};", app_js, re.S)
+    assert m, "PROP_DESCRIPTIONS block not found in app.js"
+    descs = dict(re.findall(r'^\s+([a-z0-9_]+):\s*"([^"]*)"', m.group(1), re.M))
+    missing = [p["key"] for p in properties if p["key"] not in descs]
+    assert not missing, f"Properties missing help descriptions: {missing}"
+
+
 def test_native_webview_backend_available() -> None:
     info = verify_native_backend()
     assert info and len(info) > 3

@@ -18,7 +18,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from litept.data import PRESET_GROUPS  # noqa: E402
 from litept.webview_app import build_app_html  # noqa: E402
 
 
@@ -59,7 +58,7 @@ def capture(out_dir: Path) -> None:
                 "useColor": True,
                 "useSize": False,
                 "scopeMode": "bulk",
-                "selectedZs": PRESET_GROUPS["3d TM"],
+                "selectedZs": list(range(21, 31)),
                 "inspectedZ": 26,
                 "panelOpen": True,
                 "dockPosition": "right",

@@ -26,8 +26,9 @@ mkdir -p \
     "${STAGE_DIR}/usr/share/icons/hicolor/scalable/apps" \
     "${STAGE_DIR}/usr/share/icons/hicolor/256x256/apps"
 
-# 1. Python package + embedded dataset + static web UI (exclude __pycache__)
+# 1. Python package + embedded dataset + compacted static web UI (exclude __pycache__)
 cp -a "${ROOT_DIR}/src/litept" "${STAGE_DIR}/usr/share/${PKG_NAME}/litept"
+python3 "${ROOT_DIR}/scripts/build_web.py" --compact-dir "${STAGE_DIR}/usr/share/${PKG_NAME}/litept/web"
 find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type d -name "__pycache__" -exec rm -rf {} +
 find "${STAGE_DIR}/usr/share/${PKG_NAME}" -type f -name "*.pyc" -delete
 
@@ -86,7 +87,7 @@ Description: Lightweight Periodic Table Elemental & Solid-State Heatmap GUI
  and solid-state properties across all 118 elements, including crystal-system
  grouped space groups, side-by-side comparison tables, session persistence,
  built-in scientific citations, live OS light/dark theme sync, and CSV export.
- Uses the OS-maintained WebKitGTK WebView with an embedded 23 KB dataset.
+ Uses the OS-maintained WebKitGTK WebView with an embedded 36 KB dataset.
 EOF
 
 dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUT_DEB}"

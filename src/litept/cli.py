@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 from litept import APP_ID, APP_NAME, __version__
-from litept.data import DATA_REFERENCES, PRESET_GROUPS, export_selection_csv, load_element_database
+from litept.data import load_element_database, load_embedded_payload
 from litept.settings import load_settings, save_settings
 from litept.webview_app import build_app_html, launch_app, verify_native_backend
 
@@ -27,10 +27,12 @@ def _run_self_test() -> int:
     by_z = {e["z"]: e for e in elements}
     assert by_z[26].get("space_group") == "Im-3m (229)", "Unexpected Fe space group"
     assert by_z[26].get("crystal_system") == "Cubic", "Unexpected Fe crystal system"
-    assert len(DATA_REFERENCES) >= 6, "Expected data references catalog"
+    assert (by_z[26].get("row"), by_z[26].get("col")) == (3, 7), "Unexpected Fe grid coords"
 
-    csv_out = export_selection_csv(PRESET_GROUPS["3d TM"], by_z, properties)
-    assert "Fe" in csv_out and len(csv_out.splitlines()) == 11, "CSV export verification failed"
+    payload = load_embedded_payload()
+    assert len(payload.get("references", [])) >= 6, "Expected data references catalog"
+    assert len(payload.get("colormaps", {})) >= 5, "Expected colormaps catalog"
+    assert payload.get("propertySources"), "Expected propertySources mapping"
 
     # Verify settings persistence round-trip in isolated temp path
     with tempfile.TemporaryDirectory() as td:
@@ -63,11 +65,34 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
         help="Override UI theme for this session (default: restores last saved preference)",
     )
     parser.add_argument(
+        "--check-update",
+        action="store_true",
+        help="Check GitHub Releases for a newer version for this OS and exit",
+    )
+    parser.add_argument(
         "--self-test",
         action="store_true",
         help="Run headless dataset, persistence, UI bundle, and native WebView verification and exit",
     )
     args = parser.parse_args(argv)
+
+    if args.check_update:
+        from litept.updater import check_for_updates
+
+        info = check_for_updates()
+        if not info.get("ok"):
+            print(f"{APP_NAME} v{__version__}: {info.get('error')}", file=sys.stderr)
+            sys.exit(1)
+        if info.get("updateAvailable"):
+            print(f"Update available: {APP_NAME} v{info['latestVersion']} (installed: v{__version__})")
+            if info.get("asset"):
+                print(f"  Package ({info['platform']['label']}): {info['asset']['url']}")
+            print(f"  Release page: {info['releaseUrl']}")
+            if info.get("notes"):
+                print("\nRelease notes:\n" + info["notes"])
+        else:
+            print(f"{APP_NAME} v{__version__} is up to date (latest: v{info['latestVersion']}).")
+        sys.exit(0)
 
     if args.self_test:
         try:

@@ -21,6 +21,7 @@ package() {
     install -d "${pkgdir}/usr/share/licenses/${pkgname}"
 
     cp -a src/litept "${pkgdir}/usr/share/${pkgname}/litept"
+    python3 scripts/build_web.py --compact-dir "${pkgdir}/usr/share/${pkgname}/litept/web"
 
     cat > "${pkgdir}/usr/bin/${pkgname}" << 'EOF'
 #!/usr/bin/env bash
