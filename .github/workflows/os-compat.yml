@@ -18,7 +18,7 @@ jobs:
       latest_tag: ${{ steps.info.outputs.latest_tag }}
       next_version: ${{ steps.info.outputs.next_version }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - id: info
         env:
           GH_TOKEN: ${{ github.token }}
@@ -105,7 +105,7 @@ jobs:
       should_release: ${{ steps.decide.outputs.should_release }}
       release_version: ${{ steps.decide.outputs.release_version }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - id: decide
         env:
