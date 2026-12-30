@@ -27,8 +27,8 @@
 [![Windows](https://img.shields.io/badge/Windows-.exe-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/SWeav02/perilens/releases/latest)
 
 <p>
-  <strong>An ultra-lightweight, offline periodic table visualizer &amp; materials property explorer.</strong><br />
-  118 elements · 82 curated property groups (120+ metrics) · 15 Explore models · Instant startup · Works completely offline
+  <strong>A fast, offline periodic table for comparing elements and exploring their properties.</strong><br />
+  118 elements · 82 property groups (120+ metrics) · 15 interactive models · Works completely offline
 </p>
 
 </div>
@@ -37,7 +37,7 @@
 
 ## About
 
-PeriLens is a small project I built out because of my frustrations with the various periodic table viewers online and elsewhere. In particular, I found that when I was looking up the table, what I really wanted was to be able to compare elements side by side, usually across several properties. This is such a simple idea, that I figured I would just do it myself, and thus PeriLens was born. The project then became a challenge to see how much functionality I could fit into it while retainign a simple uncluttered interface and the smallest possible package size. If you use it, I hope you enjoy!
+PeriLens is a small project born from my frustrations with the numerous terrible periodic table viewers I've encountered online. Most are outdated and clunky, and make it oddly difficult to compare elements side by side. They also have limited datasets and poor references, making viewing multiple different properties on one website an extreme hassle. With these annoyances in mind, I built PeriLens with the ultimate goal of never having to search across the web for basic elemental data again. Seriously, in the modern LLM era, where a robot can gather this data for you, there's no reason this shouldn't exist. Anyways, I hope you enjoy, and if you find anything that bugs you just let me know in the issues or discussion!
 
 ## Preview
 
@@ -54,13 +54,14 @@ PeriLens is a small project I built out because of my frustrations with the vari
 
 ---
 
-## What It Does
+## Features
 
-- **Full-Screen Periodic Table Visualization**: Cycle between **Heatmap**, **Proportional Size** (spheres, circles, squares, bars, diamonds), and **Color + Size** modes, with Log10 scaling, interactive colorbar range clipping, and clickable Group/Period/Series headers.
-- **82 Parameterized Property Groups (120+ Metrics) with Live Unit Conversion**: Explore atomic/ionic/covalent radii, electron configurations & shells, oxidation states, chemical reactivity indices (hardness, softness, electrophilicity), oxide acid–base character, hydration enthalpies, melting/boiling points, ionization energies, 9 electronegativity scales, elastic moduli & Ashby/Pugh indices, hardness (Mohs/Vickers/Brinell), thermal diffusivity/effusivity, electrical transport & Wiedemann–Franz Lorenz number, TCR, electronic band gaps, Fermi energy, allotropic transitions, magnetic susceptibility, superconducting $T_c$, space groups & $c/a$ ratios, X-ray lines & absorption edges, atomic emission spectra, stable isotopes & nuclear binding energy, NMR parameters, neutron scattering & absorption, seawater galvanic potentials, toxicity/exposure limits, dietary RDA/UL, biological & clinical/medical roles, Goldschmidt classification, ocean residence times, and abundance/supply risk—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
-- **Collapsible Dock Panel (Left, Right, or Bottom)**: Toggle the workspace panel (`Ctrl+J`) for an **Element Inspector** (clickable properties with range sparkbars), **Interactive Plots** (Bar, X vs. Y Scatter, Periodic Trend, Histogram, Group Box Plot with box-zoom, pan, wheel-zoom, and full-screen expand), **Comparison Table**, and **15 Interactive Explore Models** (Powder XRD Simulator, X-ray Spectrum & Moseley's Law, Atomic Emission/Absorption Strips, NMR Frequency & Receptivity, Nuclear Binding Energy & Isotope Mass Spectra, Ashby Selection Maps, Seawater Galvanic Ladder & Matrix, Geochemical Reservoir Spidergram, Dosage & Safety Window, Pourbaix $E\text{–pH}$, $P\text{–}T$ Phase, Vapor Pressure, Debye $C_v(T)$, Ionization Steps, and Hume–Rothery/Miedema Alloy Phase diagrams).
-- **Smart Omnibox & Formula Search**: Press `/` to search elements, properties, groups, or periods—or type chemical formulas like `Fe2O3`, `LiCoO2`, or `Ti6Al4V` to compute molar mass and select constituent elements in one step.
-- **Offline, Tiny & Customizable**: ~156 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), 38 primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
+- **Visual Periodic Table**: View any property as a heatmap, proportional shapes, or both. Click or drag to select elements, filter by group or series, toggle log scaling, and drag the colorbar handles to focus on a range.
+- **Side-by-Side Comparison & Plots**: Toggle the collapsible panel (`Ctrl+J`, dockable to left, right, or bottom) to inspect elements, compare them in a table, or plot trends with interactive scatter, bar, periodic trend, histogram, and box plots.
+- **82 Property Groups, Live Units**: Covers atomic, chemical, thermal, mechanical, electrical, spectroscopic, nuclear, biological, and geochemical data (120+ metrics across 42 primary literature sources) with one-click unit conversion (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹`, `pm / Å / nm`).
+- **15 Interactive Explore Models**: Built-in offline tools for phase & Pourbaix diagrams, powder XRD, X-ray & emission spectra, NMR, nuclear binding energy, Ashby material selection maps, galvanic compatibility, alloy rules, and more.
+- **Fast Search & Formula Lookup**: Press `/` to search elements, properties, or groups—or enter a chemical formula like `Fe2O3` or `LiCoO2` to compute molar mass and highlight its constituent elements at once.
+- **Tiny, Offline & Customizable**: ~156 KB on Linux (~10–14 MB standalone on Windows/macOS) with instant startup and no internet needed. Includes dark/light/custom themes, scientific colormaps, customizable shortcuts (`?`), and SVG/PNG/CSV export.
 
 ---
 
