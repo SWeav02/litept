@@ -20,6 +20,8 @@ mkdir -p "${RPM_TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 TAR_STAGE="${RPM_TOP}/SOURCES/${PKG_NAME}-${VERSION}"
 mkdir -p "${TAR_STAGE}"
 cp -a "${ROOT_DIR}/src" "${ROOT_DIR}/assets" "${ROOT_DIR}/packaging" "${ROOT_DIR}/LICENSE" "${ROOT_DIR}/README.md" "${TAR_STAGE}/"
+mkdir -p "${TAR_STAGE}/scripts"
+cp -a "${ROOT_DIR}/scripts/build_web.py" "${TAR_STAGE}/scripts/"
 find "${TAR_STAGE}" -type d -name "__pycache__" -exec rm -rf {} +
 find "${TAR_STAGE}" -type f -name "*.pyc" -delete
 

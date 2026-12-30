@@ -19,6 +19,8 @@ rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}/${PKG_NAME}-${VERSION}"
 
 cp -a "${ROOT_DIR}/src" "${ROOT_DIR}/assets" "${ROOT_DIR}/packaging" "${ROOT_DIR}/LICENSE" "${BUILD_DIR}/${PKG_NAME}-${VERSION}/"
+mkdir -p "${BUILD_DIR}/${PKG_NAME}-${VERSION}/scripts"
+cp -a "${ROOT_DIR}/scripts/build_web.py" "${BUILD_DIR}/${PKG_NAME}-${VERSION}/scripts/"
 find "${BUILD_DIR}/${PKG_NAME}-${VERSION}" -type d -name "__pycache__" -exec rm -rf {} +
 find "${BUILD_DIR}/${PKG_NAME}-${VERSION}" -type f -name "*.pyc" -delete
 
