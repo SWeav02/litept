@@ -7,12 +7,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Sem
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
 ### Added
-- **Expanded elemental dataset to 82 property groups (37 parameterized, 120+ metrics) and 38 primary literature references**:
+- **Offline-safe Ko-fi support badge** (`#kofi-btn`) below Sources and GitHub links, styled natively with an inline SVG icon (no external CDN scripts).
+- **Expanded elemental dataset to 82 property groups (37 parameterized, 120+ metrics) and 42 primary literature references**:
   - *Chemistry & Spectroscopy*: Chemical Reactivity Indices (0-byte η, S, ω), Mulliken & Allred–Rochow electronegativity scales, Oxide Acid–Base Character, Ion Hydration Enthalpies, Quantitative NMR Parameters (γ/2π, derived Larmor frequency, receptivity, quadrupole moment Q), and NIST Atomic Emission persistent lines.
   - *Physics, Crystallography & Nuclear*: X-ray Kβ1 / K-edge / L₃-edge, Neutron coherent length b_c & coherent/incoherent scattering cross-sections, AME2020 Nuclear Binding Energy per nucleon (B/A + derived N/Z ratio), Axial Ratio c/a, Electronic Band Gap, and Wiedemann–Franz Lorenz number.
   - *Materials & Engineering*: 0-byte Thermal Transport Indices (diffusivity, effusivity, volumetric heat capacity, distortion κ/α_L), Mechanical Performance Indices (Pugh B/G, Ashby stiffness indices, acoustic impedance), Specific Conductivity, Temperature Coefficient of Resistance (TCR), Seawater Galvanic Potential (V vs. SCE), and 1 atm Allotropic Transitions (integrated into `phase_at_temp`).
-  - *Biology, Medicine & Geochemistry*: Goldschmidt geochemical classification, Bulk Silicate Earth & CI Chondrite abundance reservoirs, Ocean Residence Time & water-column profile, Adult Dietary Reference Intakes (RDA/AI, UL, safety margin), and Clinical & Medical Roles.
+  - *Biology, Medicine & Geochemistry*: Goldschmidt geochemical classification, 8 new elemental abundance reservoirs (**World Soil**, **Bulk Silicate Earth**, **Earth's Core**, **Whole Earth**, **CI Chondrite**, **Freshwater Rivers**, **Atmosphere Air**, **Sun Photosphere** — 12 total), Ocean Residence Time & water-column profile, Adult Dietary Reference Intakes (RDA/AI, UL, safety margin), and Clinical & Medical Roles.
 - **9 new interactive pure-SVG Explore models (15 total)**: Simulated Powder XRD Bragg Reflections (Cu/Mo/Co/Cr/Fe anodes across 73 high-symmetry elements), Characteristic X-ray Spectrum & Moseley's Law, Atomic Emission / Fraunhofer Absorption Strips, NMR Larmor Frequency & Receptivity Chart, Nuclear Binding Energy Curve (with Weizsäcker overlay) & Natural Isotope Mass Spectra, Ashby Material Selection Maps (4 presets), Seawater Galvanic Ladder & MIL-STD-889D Compatibility Matrix, Geochemical Reservoir Profile / CI-Normalized Spidergram, and Essentiality & Occupational Dosage Window.
 - Built-in OS-aware update checker & updater (`.deb`, `.rpm`, `.pkg.tar.zst`, `.exe`, `.dmg`) with SHA-256 verification, short release notes viewer, daily background check toggle, and `--check-update` CLI flag.
 - Long-term support documentation (`CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`) and automated Dependabot checks for GitHub Actions.
