@@ -2104,17 +2104,23 @@ window.LitePTDiagrams = (() => {
     const mode = opts.mode === "ci" ? "ci" : "abs";
     const reservoirs = [
       ["abundance_universe", "Universe"],
-      ["abundance_meteorite", "CI Chondrite"],
-      ["abundance_mantle", "Silicate Earth"],
+      ["abundance_sun", "Sun"],
+      ["abundance_meteorite", "CI"],
+      ["abundance_earth", "Earth"],
+      ["abundance_core", "Core"],
+      ["abundance_mantle", "Mantle"],
       ["abundance_crust", "Crust"],
+      ["abundance_soil", "Soil"],
+      ["abundance_river", "Rivers"],
       ["abundance_sea", "Oceans"],
-      ["abundance_human", "Human Body"],
+      ["abundance_air", "Air"],
+      ["abundance_human", "Human"],
     ];
     const pool = elems.filter((e) => reservoirs.some(([k]) => e[k] > 0)).slice(0, 6);
     if (!pool.length) {
-      return `<div class="empty-hint">Select elements (e.g. Fe, Si, O, Au, Na, Ca) to compare Universe → CI → Mantle → Crust → Ocean → Human abundances.</div>`;
+      return `<div class="empty-hint">Select elements (e.g. Fe, Si, O, Au, Na, Ca) to compare Universe → Sun → CI → Earth → Crust → Soil → River → Ocean → Air → Human abundances.</div>`;
     }
-    const ml = 56, mr = 18, mt = 16, mb = 38;
+    const ml = 56, mr = 18, mt = 16, mb = 48;
     const pw = w - ml - mr, ph = h - mt - mb;
     const vals = [];
     pool.forEach((e) => {
@@ -2140,8 +2146,9 @@ window.LitePTDiagrams = (() => {
       gridInner += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">10^${yv.toFixed(1)}</text>`;
     }
     reservoirs.forEach(([, lbl], i) => {
-      gridInner += `<line x1="${sx(i).toFixed(1)}" y1="${mt}" x2="${sx(i).toFixed(1)}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
-      gridInner += `<text x="${sx(i).toFixed(1)}" y="${mt + ph + 15}" text-anchor="middle" fill="var(--text-muted)" font-size="9">${esc(lbl)}</text>`;
+      const rx = sx(i);
+      gridInner += `<line x1="${rx.toFixed(1)}" y1="${mt}" x2="${rx.toFixed(1)}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      gridInner += `<text x="${rx.toFixed(1)}" y="${mt + ph + 13}" text-anchor="end" fill="var(--text-muted)" font-size="8.5" transform="rotate(-24 ${rx.toFixed(1)} ${mt + ph + 13})">${esc(lbl)}</text>`;
     });
     if (mode === "ci" && yMin < 0 && yMax > 0) {
       gridInner += `<line x1="${ml}" y1="${sy(0).toFixed(1)}" x2="${ml + pw}" y2="${sy(0).toFixed(1)}" stroke="var(--text-muted)" stroke-width="1.3" stroke-dasharray="4,3"/>`;

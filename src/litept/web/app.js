@@ -107,7 +107,7 @@
     alloy_compatibility: "Evaluates binary Hume–Rothery solid-solution rules and Miedema / regular-solution binary phase diagrams in the Explore tab.",
     miedema_molar_volume: "Molar volume (cm³/mol) parameterized for Miedema's semi-empirical alloy cohesion model.",
     miedema_electron_density: "Electron density at the Wigner–Seitz cell boundary (density units) used in Miedema alloy enthalpy calculations.",
-    abundance: "Elemental mass abundance (mg/kg) across Earth's crust, bulk silicate Earth, CI chondrite meteorites, oceans, the human body, and the universe.",
+    abundance: "Elemental mass abundance (mg/kg) across 12 reservoirs: Earth's crust, world soil, bulk silicate Earth, core, whole Earth, CI chondrites, oceans, rivers, dry air, human body, Sun photosphere, and universe.",
     goldschmidt_class: "Goldschmidt geochemical partitioning class (Lithophile, Siderophile, Chalcophile, Atmophile) governing element distribution between core, mantle, crust, and atmosphere.",
     ocean_residence_time: "Mean oceanic residence time (yr) and water-column vertical profile (Conservative, Nutrient-Type, Scavenged, Redox-Sensitive) in seawater (Bruland & Lohan 2003).",
     price_per_kg: "Approximate reference market price per kilogram of the pure element (USD/kg).",
@@ -3420,7 +3420,7 @@
       else if (etype === "nuclear") { ids.add("ame2020"); ids.add("nubase"); contextTags.push("Nuclear Binding / Isotopes"); }
       else if (etype === "ashby") { ids.add("ashby_pugh"); ids.add("crc"); contextTags.push("Ashby Selection Map"); }
       else if (etype === "galvanic") { ids.add("astm_galvanic"); ids.add("pourbaix"); contextTags.push("Galvanic Matrix"); }
-      else if (etype === "abundance_profile") { ids.add("lodders"); ids.add("mcdonough_rudnick"); ids.add("bruland_lohan"); contextTags.push("Reservoir Abundance Profile"); }
+      else if (etype === "abundance_profile") { ids.add("lodders"); ids.add("asplund_sun"); ids.add("mcdonough_rudnick"); ids.add("mcdonough_core"); ids.add("kabata_soil"); ids.add("gaillardet_river"); ids.add("bruland_lohan"); contextTags.push("Reservoir Abundance Profile"); }
       else if (etype === "dosage") { ids.add("nasem_dri"); ids.add("niosh"); contextTags.push("Dosage & Safety Window"); }
     }
 

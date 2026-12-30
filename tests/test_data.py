@@ -72,6 +72,21 @@ def test_load_embedded_database() -> None:
     assert by_z[29]["temp_coeff_resistance"] == pytest.approx(3.93)
     assert by_z[12]["abundance_mantle"] > 200000
     assert by_z[26]["abundance_meteorite"] == pytest.approx(185000)
+    assert by_z[7]["abundance_air"] == pytest.approx(755200)
+    assert by_z[8]["abundance_air"] == pytest.approx(231900)
+    assert by_z[18]["abundance_air"] == pytest.approx(12880)
+    assert by_z[1]["abundance_sun"] == pytest.approx(743800)
+    assert by_z[26]["abundance_sun"] == pytest.approx(1190, rel=0.05)
+    assert by_z[3]["abundance_sun"] < 1e-3
+    assert by_z[26]["abundance_earth"] == pytest.approx(319000)
+    assert by_z[26]["abundance_core"] == pytest.approx(855000)
+    assert by_z[78]["abundance_core"] == pytest.approx(5.7)
+    assert by_z[14]["abundance_soil"] == pytest.approx(300000)
+    assert by_z[20]["abundance_river"] == pytest.approx(15.0)
+    assert by_z[26]["abundance_river"] == pytest.approx(0.066)
+    ab_opts = {o["value"] for o in by_key["abundance"]["params"][0]["options"]}
+    assert len(ab_opts) == 12
+    assert {"abundance_air", "abundance_sun", "abundance_earth", "abundance_core", "abundance_soil", "abundance_river"}.issubset(ab_opts)
 
     # Verified bug fixes
     assert by_z[49]["abundance_sea"] == pytest.approx(1.0e-7)

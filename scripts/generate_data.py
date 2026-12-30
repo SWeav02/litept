@@ -391,7 +391,13 @@ _ANION_ZS = {1, 6, 7, 8, 9, 15, 16, 17, 34, 35, 52, 53}
 _LOG_DEFAULT_KEYS = {
     "abundance",
     "abundance_crust",
+    "abundance_soil",
+    "abundance_earth",
+    "abundance_core",
     "abundance_sea",
+    "abundance_river",
+    "abundance_air",
+    "abundance_sun",
     "abundance_human",
     "abundance_universe",
     "abundance_mantle",
@@ -448,7 +454,13 @@ _VARIANT_LOG = {
     "dietary_safety_margin",
     "ocean_residence_time",
     "abundance_crust",
+    "abundance_soil",
+    "abundance_earth",
+    "abundance_core",
     "abundance_sea",
+    "abundance_river",
+    "abundance_air",
+    "abundance_sun",
     "abundance_human",
     "abundance_universe",
     "abundance_mantle",
@@ -469,7 +481,13 @@ _VARIANT_UNITS: Dict[str, str] = {
     "specific_conductivity": "kS·m²/kg",
     "lorenz_number": "10⁻⁸ W·Ω/K²",
     "abundance_crust": "mg/kg",
+    "abundance_soil": "mg/kg",
+    "abundance_earth": "mg/kg",
+    "abundance_core": "mg/kg",
     "abundance_sea": "mg/kg",
+    "abundance_river": "mg/kg",
+    "abundance_air": "mg/kg",
+    "abundance_sun": "mg/kg",
     "abundance_human": "mg/kg",
     "abundance_universe": "mg/kg",
     "abundance_mantle": "mg/kg",
@@ -654,10 +672,16 @@ _VARIANT_CONSOLIDATIONS: List[Tuple[str, str, str, str, str, str, List[Tuple[str
         "Environment",
         [
             ("abundance_crust", "Earth's Crust"),
+            ("abundance_soil", "World Soil"),
             ("abundance_mantle", "Bulk Silicate Earth"),
+            ("abundance_core", "Earth's Core"),
+            ("abundance_earth", "Whole Earth"),
             ("abundance_meteorite", "CI Chondrite"),
             ("abundance_sea", "Oceans"),
+            ("abundance_river", "Freshwater (Rivers)"),
+            ("abundance_air", "Atmosphere (Air)"),
             ("abundance_human", "Human Body"),
+            ("abundance_sun", "Sun (Photosphere)"),
             ("abundance_universe", "Universe"),
         ],
     ),
@@ -1003,6 +1027,67 @@ _MAGNETIC_TRANSITION_TEMP: Dict[str, float] = {
     "O": 24.0, "Cr": 311.0, "Mn": 100.0, "Fe": 1043.0, "Co": 1388.0, "Ni": 627.0,
     "Ce": 13.7, "Pr": 25.0, "Nd": 19.9, "Sm": 106.0, "Eu": 90.4, "Gd": 293.2,
     "Tb": 230.0, "Dy": 179.0, "Ho": 132.0, "Er": 85.0, "Tm": 58.0,
+}
+
+# Solar Photosphere Abundance (log epsilon scale; Asplund, Amarsi & Grevesse 2021, A&A 653, A141)
+# Converted to mg/kg via w_X = 1e6 * X_surf * (A_X / A_H) * 10^(log_eps - 12), X_surf=0.7438, Y_surf=0.2423
+_SUN_LOG_EPS: Dict[str, float] = {
+    "Li": 0.96, "Be": 1.38, "B": 2.70, "C": 8.46, "N": 7.83, "O": 8.69, "F": 4.40,
+    "Ne": 8.04, "Na": 6.22, "Mg": 7.55, "Al": 6.43, "Si": 7.51, "P": 5.41, "S": 7.12,
+    "Cl": 5.23, "Ar": 6.40, "K": 5.03, "Ca": 6.30, "Sc": 3.12, "Ti": 4.95, "V": 3.90,
+    "Cr": 5.62, "Mn": 5.42, "Fe": 7.46, "Co": 4.93, "Ni": 6.22, "Cu": 4.19, "Zn": 4.56,
+    "Sr": 2.87, "Y": 2.18, "Zr": 2.54, "Mo": 1.85, "Ru": 1.75, "Pd": 1.57, "Ag": 0.94,
+    "Sn": 2.04, "Ba": 2.18, "La": 1.10, "Ce": 1.58, "Eu": 0.52, "Gd": 1.07, "W": 0.65,
+    "Os": 1.40, "Ir": 1.34, "Pt": 1.62, "Au": 0.90, "Pb": 1.75, "Th": 0.03, "U": -0.54,
+}
+
+# Whole Earth (Bulk Earth) Abundance (mg/kg by mass — McDonough 2003, Treatise on Geochemistry Vol. 2)
+_ABUNDANCE_EARTH: Dict[str, float] = {
+    "Fe": 319000, "O": 297000, "Si": 161000, "Mg": 154000, "Ni": 18220, "Ca": 17100,
+    "Al": 15900, "S": 6350, "Cr": 4700, "Na": 1800, "Mn": 1700, "P": 1210, "Co": 880,
+    "Ti": 810, "C": 730, "H": 260, "K": 160, "V": 105, "Cl": 76, "Cu": 60, "Zn": 40,
+    "F": 17, "Sr": 13.4, "Sc": 10.9, "Zr": 7.1, "Ba": 4.5, "Pt": 1.9, "Mo": 1.7,
+    "Ru": 1.3, "Pd": 1.0, "Os": 0.90, "Ir": 0.90, "Sn": 0.25, "Rh": 0.24, "Pb": 0.23,
+    "W": 0.17, "Au": 0.16, "Re": 0.075, "Th": 0.055, "Ag": 0.050, "U": 0.015,
+}
+
+# Earth's Core Abundance (mg/kg by mass, Si-bearing model — McDonough 2003, Treatise on Geochemistry Vol. 2)
+_ABUNDANCE_CORE: Dict[str, float] = {
+    "Fe": 855000, "Si": 60000, "Ni": 52000, "S": 19000, "Cr": 9000, "Co": 2500,
+    "P": 2000, "C": 2000, "Mn": 300, "V": 150, "Cu": 125, "Ge": 20, "Se": 8.0,
+    "Pt": 5.7, "As": 5.0, "Mo": 5.0, "Ru": 4.3, "Pd": 3.1, "Os": 2.8, "Ir": 2.6,
+    "Te": 0.85, "Rh": 0.74, "Au": 0.50, "Sn": 0.50, "W": 0.47, "Pb": 0.40,
+    "Re": 0.23, "Ag": 0.15, "Sb": 0.13, "Bi": 0.03,
+}
+
+# World Average Soil Abundance (mg/kg dry weight — Kabata-Pendias 2011; Bowen 1979)
+_ABUNDANCE_SOIL: Dict[str, float] = {
+    "O": 490000, "Si": 300000, "Al": 71000, "Fe": 40000, "C": 20000, "Ca": 15000,
+    "K": 15000, "Mg": 10000, "Na": 5000, "Ti": 4500, "N": 2000, "P": 800, "Mn": 550,
+    "Ba": 500, "S": 400, "Zr": 260, "F": 250, "Sr": 200, "Cl": 100, "V": 95, "Rb": 68,
+    "Cr": 60, "Zn": 60, "Ce": 56, "Ni": 29, "La": 27, "Cu": 25, "Pb": 20, "Li": 20,
+    "B": 15, "Ga": 15, "Br": 10, "Th": 9.4, "Co": 9.0, "As": 5.5, "Cs": 4.0, "I": 2.8,
+    "U": 2.7, "Sn": 2.5, "Be": 1.8, "Mo": 1.5, "W": 1.5, "Sb": 1.0, "Se": 0.40,
+    "Cd": 0.35, "Bi": 0.30, "Ag": 0.13, "Hg": 0.07,
+}
+
+# World Average Dissolved River Water Abundance (mg/kg — Gaillardet, Viers & Dupré 2003/2014)
+_ABUNDANCE_RIVER: Dict[str, float] = {
+    "O": 888000, "H": 111000, "Ca": 15.0, "C": 11.5, "Cl": 7.8, "Na": 6.3, "Si": 4.5,
+    "Mg": 4.1, "S": 3.7, "K": 1.4, "N": 0.37, "F": 0.10, "Fe": 0.066, "Sr": 0.060,
+    "Mn": 0.034, "Al": 0.032, "Ba": 0.023, "Br": 0.020, "B": 0.010, "Li": 0.00184,
+    "Rb": 0.00163, "Cu": 0.00148, "Ni": 0.00080, "V": 0.00071, "Cr": 0.00070,
+    "As": 0.00062, "Zn": 0.00060, "Mo": 0.00042, "U": 0.00037, "Ce": 0.00026,
+    "Co": 0.00015, "La": 0.00012, "Cd": 0.00008, "Pb": 0.000079, "Sb": 0.00007,
+    "Se": 0.00007, "Th": 0.000041, "Y": 0.00004, "Zr": 0.000039, "Ga": 0.00003,
+    "Cs": 0.000011, "Be": 0.000009, "Ge": 0.000007,
+}
+
+# Dry Sea-Level Atmosphere (Air) Abundance (mg/kg by mass — CRC 104th ed. / NOAA / Warneck 2000)
+_ABUNDANCE_AIR: Dict[str, float] = {
+    "N": 755200, "O": 231900, "Ar": 12880, "C": 175.0, "Ne": 12.7, "Kr": 3.30,
+    "He": 0.724, "Xe": 0.394, "H": 0.303, "Cl": 0.0031, "S": 0.00066, "F": 0.00066,
+    "Br": 4.1e-5, "I": 1.0e-5, "Hg": 1.2e-6, "Rn": 5.0e-14,
 }
 
 # Human Body Abundance (mg/kg by mass — Emsley / ICRP / CRC)
@@ -2334,6 +2419,23 @@ def apply_tier2_datasets(payload: Dict[str, Any]) -> Dict[str, Any]:
             e["magnetic_transition_temp"] = _MAGNETIC_TRANSITION_TEMP[sym]
         else:
             e.pop("magnetic_transition_temp", None)
+        if sym in _ABUNDANCE_AIR:
+            e["abundance_air"] = _ABUNDANCE_AIR[sym]
+        if sym in _ABUNDANCE_SOIL:
+            e["abundance_soil"] = _ABUNDANCE_SOIL[sym]
+        if sym in _ABUNDANCE_EARTH:
+            e["abundance_earth"] = _ABUNDANCE_EARTH[sym]
+        if sym in _ABUNDANCE_CORE:
+            e["abundance_core"] = _ABUNDANCE_CORE[sym]
+        if sym in _ABUNDANCE_RIVER:
+            e["abundance_river"] = _ABUNDANCE_RIVER[sym]
+        if sym == "H":
+            e["abundance_sun"] = 743800.0
+        elif sym == "He":
+            e["abundance_sun"] = 242300.0
+        elif sym in _SUN_LOG_EPS and e.get("atomic_weight") is not None:
+            w_sun = 1e6 * 0.7438 * (float(e["atomic_weight"]) / 1.00794) * (10.0 ** (_SUN_LOG_EPS[sym] - 12.0))
+            e["abundance_sun"] = float(f"{w_sun:.4g}")
         if sym in _ABUNDANCE_HUMAN:
             e["abundance_human"] = _ABUNDANCE_HUMAN[sym]
         if sym in _ABUNDANCE_UNIVERSE:
@@ -3544,6 +3646,38 @@ DATA_REFERENCES: List[Dict[str, str]] = [
         "coverage": "Diagnostic imaging (PET/SPECT), radiotherapy, MRI/X-ray contrast agents, metallodrugs, and implant alloys.",
         "url": "https://doi.org/10.1039/C3CC41143E",
     },
+    {
+        "id": "asplund_sun",
+        "category": "Abundance & Economics",
+        "title": "Solar Photospheric Chemical Composition (Asplund et al.)",
+        "citation": "Asplund, M., Amarsi, A. M., & Grevesse, N. (2021). The chemical make-up of the Sun: A 2020 vision. Astron. Astrophys., 653, A141.",
+        "coverage": "Present-day solar photospheric elemental mass fractions (mg/kg, X=0.7438, Y=0.2423, Z=0.0139).",
+        "url": "https://doi.org/10.1051/0004-6361/202140445",
+    },
+    {
+        "id": "mcdonough_core",
+        "category": "Abundance & Economics",
+        "title": "Bulk Earth & Core Composition (McDonough)",
+        "citation": "McDonough, W. F. (2003). Compositional Model for the Earth's Core. Treatise on Geochemistry, Vol. 2, pp. 547–568.",
+        "coverage": "Whole Earth (Bulk Earth) and Earth's core elemental abundances (mg/kg, Si-bearing core model).",
+        "url": "https://doi.org/10.1016/B0-08-043751-6/02015-6",
+    },
+    {
+        "id": "kabata_soil",
+        "category": "Abundance & Economics",
+        "title": "World Average Soil Composition (Kabata-Pendias; Bowen)",
+        "citation": "Kabata-Pendias, A. (2011). Trace Elements in Soils and Plants (4th ed.). CRC Press; Bowen, H. J. M. (1979). Environmental Chemistry of the Elements. Academic Press.",
+        "coverage": "Global background elemental abundances in uncontaminated surface soils (mg/kg dry weight).",
+        "url": "https://doi.org/10.1201/b10158",
+    },
+    {
+        "id": "gaillardet_river",
+        "category": "Abundance & Economics",
+        "title": "Dissolved Trace Elements in World Rivers (Gaillardet et al.)",
+        "citation": "Gaillardet, J., Viers, J., & Dupré, B. (2003, 2014). Trace Elements in River Waters. Treatise on Geochemistry, Vol. 5, pp. 225–272.",
+        "coverage": "Global average dissolved freshwater river elemental abundances (mg/kg, <0.22–0.45 µm filtered).",
+        "url": "https://doi.org/10.1016/B0-08-043751-6/05165-3",
+    },
 ]
 
 PROPERTY_SOURCE_MAP: Dict[str, List[str]] = {
@@ -3670,7 +3804,13 @@ PROPERTY_SOURCE_MAP: Dict[str, List[str]] = {
     "miedema_molar_volume": ["miedema", "mendeleev"],
     "miedema_electron_density": ["miedema", "mendeleev"],
     "abundance_crust": ["mcdonough_rudnick", "crc", "mendeleev"],
+    "abundance_soil": ["kabata_soil"],
+    "abundance_earth": ["mcdonough_core"],
+    "abundance_core": ["mcdonough_core"],
     "abundance_sea": ["bruland_lohan", "crc", "mendeleev"],
+    "abundance_river": ["gaillardet_river"],
+    "abundance_air": ["crc"],
+    "abundance_sun": ["asplund_sun"],
     "abundance_human": ["emsley_bio", "crc"],
     "abundance_universe": ["lodders", "crc"],
     "abundance_mantle": ["mcdonough_rudnick"],
