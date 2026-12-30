@@ -13,6 +13,8 @@
 [![Try Online](https://img.shields.io/badge/Try_Online-Web_App-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white)](https://sweav02.github.io/perilens/)
 &nbsp;
 [![Request Dataset](https://img.shields.io/badge/Request-New_Dataset-7C3AED?style=for-the-badge&logo=github&logoColor=white)](https://github.com/SWeav02/perilens/issues/new?template=dataset-request.yml)
+&nbsp;
+[![Buy me a coffee](https://img.shields.io/badge/Buy_me_a_coffee-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white)](https://ko-fi.com/G8J02DEZQP)
 
 <br />
 
@@ -61,7 +63,7 @@ PeriLens is a small project born from my frustrations with the numerous terrible
 - **82 Property Groups, Live Units**: Covers atomic, chemical, thermal, mechanical, electrical, spectroscopic, nuclear, biological, and geochemical data (120+ metrics across 42 primary literature sources) with one-click unit conversion (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹`, `pm / Å / nm`).
 - **15 Interactive Explore Models**: Built-in offline tools for phase & Pourbaix diagrams, powder XRD, X-ray & emission spectra, NMR, nuclear binding energy, Ashby material selection maps, galvanic compatibility, alloy rules, and more.
 - **Fast Search & Formula Lookup**: Press `/` to search elements, properties, or groups—or enter a chemical formula like `Fe2O3` or `LiCoO2` to compute molar mass and highlight its constituent elements at once.
-- **Tiny, Offline & Customizable**: ~156 KB on Linux (~10–14 MB standalone on Windows/macOS) with instant startup and no internet needed. Includes dark/light/custom themes, scientific colormaps, customizable shortcuts (`?`), and SVG/PNG/CSV export.
+- **Tiny, Offline & Customizable**: ~600 KB installed on Linux (~30–40 MB standalone on Windows/macOS) with instant startup and no internet needed. Includes dark/light/custom themes, scientific colormaps, customizable shortcuts (`?`), and SVG/PNG/CSV export.
 
 ---
 
@@ -69,11 +71,11 @@ PeriLens is a small project born from my frustrations with the numerous terrible
 
 Use **PeriLens** directly in your browser at [**sweav02.github.io/perilens**](https://sweav02.github.io/perilens/), or download the offline desktop app from the [**Releases page**](https://github.com/SWeav02/perilens/releases/latest):
 
-- **Debian / Ubuntu** (`.deb`, ~156 KB): `sudo apt install ./perilens_*_all.deb`
-- **Fedora / RHEL** (`.rpm`, ~120 KB): `sudo dnf install ./perilens-*.noarch.rpm`
-- **Arch Linux** (`.pkg.tar.zst`, ~120 KB): `sudo pacman -U ./perilens-*.pkg.tar.zst`
-- **macOS** (`.dmg`, ~10–14 MB): Open the `.dmg` and drag **PeriLens** into **Applications** (right-click → Open on first launch).
-- **Windows** (`.exe`, ~10–12 MB): Run `perilens-<version>-windows-setup.exe` (per-user install; no admin prompt required).
+- **Debian / Ubuntu** (`.deb`): `sudo apt install ./perilens_*_all.deb`
+- **Fedora / RHEL** (`.rpm`): `sudo dnf install ./perilens-*.noarch.rpm`
+- **Arch Linux** (`.pkg.tar.zst`): `sudo pacman -U ./perilens-*.pkg.tar.zst`
+- **macOS** (`.dmg`): Open the `.dmg` and drag **PeriLens** into **Applications** (right-click → Open on first launch).
+- **Windows** (`.exe`): Run `perilens-<version>-windows-setup.exe` (per-user install; no admin prompt required).
 - **From Source**: `PYTHONPATH=src python3 -m perilens` (on Windows/macOS, `pip install pywebview` first).
 
 ---
