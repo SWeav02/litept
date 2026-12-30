@@ -83,11 +83,12 @@ Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1
 Homepage: https://github.com/SWeav02/litept
 Maintainer: SWeav02 <https://github.com/SWeav02/litept/issues>
 Description: Lightweight Periodic Table Elemental & Solid-State Heatmap GUI
- Visualize heatmaps and proportional-ball charts of 70+ elemental, structural,
- and solid-state properties across all 118 elements, including crystal-system
- grouped space groups, side-by-side comparison tables, session persistence,
- built-in scientific citations, live OS light/dark theme sync, and CSV export.
- Uses the OS-maintained WebKitGTK WebView with an embedded 36 KB dataset.
+ Visualize heatmaps and proportional-ball charts of 82+ elemental, structural,
+ and solid-state properties across all 118 elements, including 15 interactive
+ Explore models (Powder XRD, X-ray/Moseley, Emission Spectra, NMR, Nuclear B/A,
+ Ashby Maps, Galvanic Matrix, Reservoir Spidergram, Dosage Window, Pourbaix,
+ P-T Phase, Vapor Pressure, Debye Cv(T), IE Steps, and Alloy/Miedema Phase).
+ Uses the OS-maintained WebKitGTK WebView with an embedded ~58 KB dataset.
 EOF
 
 dpkg-deb --build --root-owner-group "${STAGE_DIR}" "${OUT_DEB}"

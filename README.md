@@ -28,7 +28,7 @@
 
 <p>
   <strong>An ultra-lightweight, offline periodic table visualizer &amp; materials property explorer.</strong><br />
-  118 elements · 60+ curated property groups (80+ metrics) · Instant startup · Works completely offline
+  118 elements · 82 curated property groups (120+ metrics) · 15 Explore models · Instant startup · Works completely offline
 </p>
 
 </div>
@@ -57,10 +57,10 @@ LitePT is a small project I built out because of my frustrations with the variou
 ## What It Does
 
 - **Full-Screen Periodic Table Visualization**: Cycle between **Heatmap**, **Proportional Size** (spheres, circles, squares, bars, diamonds), and **Color + Size** modes, with Log10 scaling, interactive colorbar range clipping, and clickable Group/Period/Series headers.
-- **60+ Parameterized Property Groups (80+ Metrics) with Live Unit Conversion**: Explore atomic/ionic/covalent radii, electron configurations & shells, oxidation states, melting/boiling points, ionization energies, electronegativity scales, elastic moduli, hardness (Mohs/Vickers/Brinell), Fermi energy, enthalpy & heat capacity, magnetic susceptibility, superconducting $T_c$, space groups, X-ray lines, stable isotopes & abundances, half-lives, NMR activity, neutron cross-sections, toxicity/exposure limits, biological roles, and abundance/supply risk—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
-- **Collapsible Dock Panel (Left, Right, or Bottom)**: Toggle the workspace panel (`Ctrl+J`) for an **Element Inspector** (clickable properties with range sparkbars), **Interactive Plots** (Bar, X vs. Y Scatter, Periodic Trend, Histogram, Group Box Plot with box-zoom, pan, wheel-zoom, and full-screen expand), **Comparison Table**, and **Thermodynamic Models** (Pourbaix $E\text{–pH}$, $P\text{–}T$ Phase, Vapor Pressure, Debye $C_v(T)$, and Hume–Rothery/Miedema Alloy Phase diagrams).
+- **82 Parameterized Property Groups (120+ Metrics) with Live Unit Conversion**: Explore atomic/ionic/covalent radii, electron configurations & shells, oxidation states, chemical reactivity indices (hardness, softness, electrophilicity), oxide acid–base character, hydration enthalpies, melting/boiling points, ionization energies, 9 electronegativity scales, elastic moduli & Ashby/Pugh indices, hardness (Mohs/Vickers/Brinell), thermal diffusivity/effusivity, electrical transport & Wiedemann–Franz Lorenz number, TCR, electronic band gaps, Fermi energy, allotropic transitions, magnetic susceptibility, superconducting $T_c$, space groups & $c/a$ ratios, X-ray lines & absorption edges, atomic emission spectra, stable isotopes & nuclear binding energy, NMR parameters, neutron scattering & absorption, seawater galvanic potentials, toxicity/exposure limits, dietary RDA/UL, biological & clinical/medical roles, Goldschmidt classification, ocean residence times, and abundance/supply risk—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
+- **Collapsible Dock Panel (Left, Right, or Bottom)**: Toggle the workspace panel (`Ctrl+J`) for an **Element Inspector** (clickable properties with range sparkbars), **Interactive Plots** (Bar, X vs. Y Scatter, Periodic Trend, Histogram, Group Box Plot with box-zoom, pan, wheel-zoom, and full-screen expand), **Comparison Table**, and **15 Interactive Explore Models** (Powder XRD Simulator, X-ray Spectrum & Moseley's Law, Atomic Emission/Absorption Strips, NMR Frequency & Receptivity, Nuclear Binding Energy & Isotope Mass Spectra, Ashby Selection Maps, Seawater Galvanic Ladder & Matrix, Geochemical Reservoir Spidergram, Dosage & Safety Window, Pourbaix $E\text{–pH}$, $P\text{–}T$ Phase, Vapor Pressure, Debye $C_v(T)$, Ionization Steps, and Hume–Rothery/Miedema Alloy Phase diagrams).
 - **Smart Omnibox & Formula Search**: Press `/` to search elements, properties, groups, or periods—or type chemical formulas like `Fe2O3`, `LiCoO2`, or `Ti6Al4V` to compute molar mass and select constituent elements in one step.
-- **Offline, Tiny & Customizable**: ~120 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
+- **Offline, Tiny & Customizable**: ~156 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), 38 primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
 
 ---
 
@@ -68,7 +68,7 @@ LitePT is a small project I built out because of my frustrations with the variou
 
 Use **LitePT** directly in your browser at [**sweav02.github.io/litept**](https://sweav02.github.io/litept/), or download the offline desktop app from the [**Releases page**](https://github.com/SWeav02/litept/releases/latest):
 
-- **Debian / Ubuntu** (`.deb`, ~120 KB): `sudo apt install ./litept_*_all.deb`
+- **Debian / Ubuntu** (`.deb`, ~156 KB): `sudo apt install ./litept_*_all.deb`
 - **Fedora / RHEL** (`.rpm`, ~120 KB): `sudo dnf install ./litept-*.noarch.rpm`
 - **Arch Linux** (`.pkg.tar.zst`, ~120 KB): `sudo pacman -U ./litept-*.pkg.tar.zst`
 - **macOS** (`.dmg`, ~10–14 MB): Open the `.dmg` and drag **LitePT** into **Applications** (right-click → Open on first launch).

@@ -93,7 +93,7 @@ def build_site() -> None:
     html = build_app_html(theme_override="auto")
     head_inject = (
         '  <link rel="icon" type="image/svg+xml" href="favicon.svg" />\n'
-        '  <meta name="description" content="LitePT — Lightweight Periodic Table & Solid-State Property Visualizer (118 elements, 74+ properties, interactive heatmaps & proportional balls)" />\n'
+        '  <meta name="description" content="LitePT — Lightweight Periodic Table & Solid-State Property Visualizer (118 elements, 82+ property groups, 15 interactive Explore models)" />\n'
         "</head>"
     )
     html = html.replace("</head>", head_inject, 1)

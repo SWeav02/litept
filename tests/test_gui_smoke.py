@@ -42,6 +42,18 @@ def test_html_bundle_contains_ui_and_data() -> None:
     assert "LitePTDiagrams" in html
     assert "dock-splitter" in html
     assert "cols-modal" in html
+    for fn in (
+        "renderPowderXRD",
+        "renderXraySpectrum",
+        "renderEmissionSpectrum",
+        "renderNMRReference",
+        "renderNuclearView",
+        "renderAshbyMap",
+        "renderGalvanicMatrix",
+        "renderAbundanceProfile",
+        "renderDosageWindow",
+    ):
+        assert fn in html, f"Missing diagram renderer in bundle: {fn}"
 
 
 def test_all_properties_have_help_descriptions() -> None:

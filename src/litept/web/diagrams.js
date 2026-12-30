@@ -1410,6 +1410,819 @@ window.LitePTDiagrams = (() => {
     });
   }
 
+  // ---- 9. Powder XRD Bragg Reflection Simulator ----
+  const XRD_ANODES = {
+    Cu: { label: "Cu Kα1", lambda: 1.54059 },
+    Mo: { label: "Mo Kα1", lambda: 0.70932 },
+    Co: { label: "Co Kα1", lambda: 1.78900 },
+    Cr: { label: "Cr Kα1", lambda: 2.28973 },
+    Fe: { label: "Fe Kα1", lambda: 1.93604 },
+  };
+  const XRD_BASES = {
+    FCC: [[0,0,0],[0,0.5,0.5],[0.5,0,0.5],[0.5,0.5,0]],
+    BCC: [[0,0,0],[0.5,0.5,0.5]],
+    DIA: [[0,0,0],[0,0.5,0.5],[0.5,0,0.5],[0.5,0.5,0],[0.25,0.25,0.25],[0.25,0.75,0.75],[0.75,0.25,0.75],[0.75,0.75,0.25]],
+    SC:  [[0,0,0]],
+    HCP: [[1/3,2/3,0.25],[2/3,1/3,0.75]],
+    DHCP: [[0,0,0],[0,0,0.5],[1/3,2/3,0.25],[2/3,1/3,0.75]],
+    GRAPHITE: [[0,0,0],[0,0,0.5],[1/3,2/3,0],[2/3,1/3,0.5]],
+    BCT: [[0,0,0],[0.5,0.5,0.5]],
+    BSN: [[0,0,0],[0,0.5,0.25],[0.5,0.5,0.5],[0.5,0,0.75]],
+  };
+
+  function getXrdCrystalModel(e) {
+    if (!e || !e.lattice_constant || !e.space_group_hm) return null;
+    const hm = e.space_group_hm;
+    const a = Number(e.lattice_constant);
+    const ca = Number(e.lattice_c_over_a || 0);
+    if (hm === "Fm-3m") return { kind: "FCC", metric: "cubic", a, c: a, basis: XRD_BASES.FCC };
+    if (hm === "Im-3m") return { kind: "BCC", metric: "cubic", a, c: a, basis: XRD_BASES.BCC };
+    if (hm === "Fd-3m") return { kind: "Diamond", metric: "cubic", a, c: a, basis: XRD_BASES.DIA };
+    if (hm === "Pm-3m") return { kind: "SC", metric: "cubic", a, c: a, basis: XRD_BASES.SC };
+    if (hm === "P63/mmc" && ca > 0) {
+      if (e.symbol === "C") return { kind: "Graphite 2H", metric: "hex", a, c: a * ca, basis: XRD_BASES.GRAPHITE };
+      if (e.lattice_structure === "DHCP" || ca > 2.5) return { kind: "DHCP", metric: "hex", a, c: a * ca, basis: XRD_BASES.DHCP };
+      return { kind: "HCP", metric: "hex", a, c: a * ca, basis: XRD_BASES.HCP };
+    }
+    if (hm === "I4/mmm" && ca > 0) return { kind: "BCT", metric: "tet", a, c: a * ca, basis: XRD_BASES.BCT };
+    if (hm === "I41/amd" && ca > 0) return { kind: "β-Sn", metric: "tet", a, c: a * ca, basis: XRD_BASES.BSN };
+    return null;
+  }
+
+  function thomasFermiFormFactor(Z, s) {
+    const aTF = 0.88534 * 0.529177 / Math.cbrt(Math.max(1, Z));
+    const ai = [0.35, 0.55, 0.10];
+    const bi = [0.3, 1.2, 6.0];
+    let sum = 0;
+    const q = 4 * Math.PI * s * aTF;
+    for (let i = 0; i < 3; i++) {
+      const r = q / bi[i];
+      sum += ai[i] / (1 + r * r);
+    }
+    return Z * sum;
+  }
+
+  function debyeBfactor(e) {
+    const A = Number(e.atomic_weight || 50);
+    const td = Number(e.debye_temperature || 300);
+    if (A <= 0 || td <= 0) return 0.5;
+    const T = 298.15;
+    const x = td / T;
+    let phi = 1;
+    if (x > 0.05) {
+      const steps = 16, dx = x / steps;
+      let sum = 0;
+      for (let i = 1; i <= steps; i++) {
+        const u = (i - 0.5) * dx;
+        sum += u / (Math.exp(u) - 1);
+      }
+      phi = (sum * dx) / x;
+    }
+    return Math.min(4.0, Math.max(0.05, (11492.4 * T / (A * td * td)) * (phi + x / 4)));
+  }
+
+  function computeXrdPeaks(e, lambda, ttMin, ttMax) {
+    const model = getXrdCrystalModel(e);
+    if (!model) return null;
+    const { metric, a, c, basis } = model;
+    const dInvMax = (2 * Math.sin((Math.min(170, ttMax + 1) * Math.PI) / 360)) / lambda;
+    const hMax = Math.min(12, Math.floor(a * dInvMax) + 1);
+    const lMax = Math.min(16, Math.floor((metric === "cubic" ? a : c) * dInvMax) + 1);
+    const B = debyeBfactor(e);
+    const buckets = [];
+
+    for (let h = -hMax; h <= hMax; h++) {
+      for (let k = -hMax; k <= hMax; k++) {
+        for (let l = -lMax; l <= lMax; l++) {
+          if (h === 0 && k === 0 && l === 0) continue;
+          let dInv2;
+          if (metric === "cubic") dInv2 = (h * h + k * k + l * l) / (a * a);
+          else if (metric === "hex") dInv2 = (4 / 3) * (h * h + h * k + k * k) / (a * a) + (l * l) / (c * c);
+          else dInv2 = (h * h + k * k) / (a * a) + (l * l) / (c * c);
+          const dInv = Math.sqrt(dInv2);
+          if (dInv > dInvMax) continue;
+          const sinT = 0.5 * lambda * dInv;
+          if (sinT <= 0 || sinT >= 0.999) continue;
+          const tt = (2 * Math.asin(sinT) * 180) / Math.PI;
+          if (tt < ttMin - 1 || tt > ttMax + 1) continue;
+
+          let re = 0, im = 0;
+          for (let j = 0; j < basis.length; j++) {
+            const ang = 2 * Math.PI * (h * basis[j][0] + k * basis[j][1] + l * basis[j][2]);
+            re += Math.cos(ang);
+            im += Math.sin(ang);
+          }
+          const f2 = re * re + im * im;
+          if (f2 < 1e-6) continue;
+
+          const d = 1 / dInv;
+          let hit = null;
+          for (let i = 0; i < buckets.length; i++) {
+            if (Math.abs(buckets[i].d - d) < 1e-3) { hit = buckets[i]; break; }
+          }
+          if (hit) {
+            hit.mult += 1;
+            hit.f2sum += f2;
+          } else {
+            const bestH = Math.abs(h), bestK = Math.abs(k), bestL = Math.abs(l);
+            buckets.push({ d, tt, sinT, mult: 1, f2sum: f2, hkl: `${bestH}${bestK}${bestL}`, rawH: h, rawK: k, rawL: l });
+          }
+        }
+      }
+    }
+
+    for (const pk of buckets) {
+      const th = (pk.tt * Math.PI) / 360;
+      const s = pk.sinT / lambda;
+      const ff = thomasFermiFormFactor(e.z, s);
+      const dw = Math.exp(-2 * B * s * s);
+      const lp = (1 + Math.pow(Math.cos(2 * th), 2)) / (Math.sin(th) * Math.sin(th) * Math.cos(th));
+      pk.intensity = pk.f2sum * ff * ff * dw * lp;
+      if (metric === "cubic") {
+        const arr = [Math.abs(pk.rawH), Math.abs(pk.rawK), Math.abs(pk.rawL)].sort((x, y) => y - x);
+        pk.hkl = arr.join("");
+      }
+    }
+    const maxI = Math.max(1e-12, ...buckets.map((p) => p.intensity));
+    buckets.forEach((p) => { p.rel = (p.intensity / maxI) * 100; });
+    buckets.sort((x, y) => x.tt - y.tt);
+    return { model, peaks: buckets };
+  }
+
+  function renderPowderXRD(elems, opts = {}, w = 560, h = 250) {
+    const anodeKey = XRD_ANODES[opts.anode] ? opts.anode : "Cu";
+    const { label: anodeLabel, lambda } = XRD_ANODES[anodeKey];
+    const fwhm = Math.max(0.15, Math.min(1.5, Number(opts.fwhm) || 0.35));
+    const ttMin = opts.twoThetaMin != null ? Number(opts.twoThetaMin) : 10;
+    const ttMax = opts.twoThetaMax != null ? Number(opts.twoThetaMax) : 90;
+
+    const pool = elems.map((e) => ({ e, res: computeXrdPeaks(e, lambda, ttMin, ttMax) })).filter((x) => x.res && x.res.peaks.length).slice(0, 4);
+    if (!pool.length) {
+      return `<div class="empty-hint">Simulated Powder XRD supports 73 high-symmetry elements (FCC, BCC, HCP, DHCP, Diamond, SC, Graphite, BCT, β-Sn).<br/>Try selecting <strong>Fe, Cu, Al, Si, Ti, Zn, C, In, Sn,</strong> or <strong>La</strong>.</div>`;
+    }
+
+    const ml = 50, mr = 16, mt = 18, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const nOff = pool.length;
+    const bandH = ph / nOff;
+    const sx = (tt) => ml + ((tt - ttMin) / (ttMax - ttMin)) * pw;
+
+    let gridInner = ticksHtml(ml, mt, pw, ph, ttMin, ttMax, 0, 100, (v) => `${v.toFixed(0)}°`, (v) => `${Math.round(v)}`);
+    let inner = "";
+    const legend = [];
+    const halfW = fwhm / 2;
+    const sigma = fwhm / (2 * Math.sqrt(2 * Math.log(2)));
+    const N = 260;
+
+    pool.forEach(({ e, res }, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const baseY = mt + (idx + 1) * bandH - (nOff > 1 ? 6 : 2);
+      const scaleY = (nOff > 1 ? bandH * 0.78 : ph * 0.88) / 100;
+      const pts = [];
+      for (let i = 0; i <= N; i++) {
+        const tt = ttMin + (i / N) * (ttMax - ttMin);
+        let yv = 0;
+        for (let j = 0; j < res.peaks.length; j++) {
+          const pk = res.peaks[j];
+          const dt = tt - pk.tt;
+          if (Math.abs(dt) > fwhm * 6) continue;
+          const g = Math.exp(-(dt * dt) / (2 * sigma * sigma));
+          const lor = 1 / (1 + (dt / halfW) * (dt / halfW));
+          yv += pk.rel * (0.5 * g + 0.5 * lor);
+        }
+        pts.push(`${sx(tt).toFixed(1)},${(baseY - Math.min(108, yv) * scaleY).toFixed(1)}`);
+      }
+      if (nOff > 1) {
+        inner += `<line x1="${ml}" y1="${baseY.toFixed(1)}" x2="${ml + pw}" y2="${baseY.toFixed(1)}" stroke="var(--border)" stroke-width="0.8"/>`;
+      }
+      inner += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.8"/>`;
+
+      // Interactive Bragg ticks + top (hkl) labels
+      const labeled = [];
+      for (const pk of res.peaks) {
+        if (pk.tt < ttMin || pk.tt > ttMax) continue;
+        const x = sx(pk.tt);
+        const tip = `${e.symbol} (${pk.hkl}) · 2θ=${pk.tt.toFixed(2)}° · d=${pk.d.toFixed(3)} Å · I=${pk.rel.toFixed(1)}% · mult=${pk.mult}`;
+        inner += `<line class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x1="${x.toFixed(1)}" y1="${baseY.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(baseY - pk.rel * scaleY).toFixed(1)}" stroke="${col}" stroke-width="3" opacity="0.01" style="cursor:pointer"/>`;
+        if (pk.rel >= (nOff > 1 ? 18 : 8)) {
+          const tooClose = labeled.some((lx) => Math.abs(lx - x) < 26);
+          if (!tooClose) {
+            labeled.push(x);
+            const ly = Math.max(mt + 9, baseY - pk.rel * scaleY - 3);
+            inner += `<text x="${x.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="${col}" font-size="8.5" font-weight="600" pointer-events="none">(${pk.hkl})</text>`;
+          }
+        }
+      }
+      const cTxt = res.model.metric === "cubic" ? `a=${res.model.a}Å` : `a=${res.model.a}, c=${res.model.c.toFixed(2)}Å`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol} ${res.model.kind} (${cTxt})</span>`);
+    });
+
+    legend.push(`<span class="diag-leg-item" style="color:var(--text-muted)">${anodeLabel} (λ=${lambda.toFixed(4)} Å)</span>`);
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "2θ (deg)", "Intensity (a.u.)", gridInner, { xMin: ttMin, xMax: ttMax, yMin: 0, yMax: 100, xName: "2θ", xUnit: "°", yName: "I" }, inner)}`;
+  }
+
+  // ---- 10. Characteristic X-ray Spectrum & Moseley's Law ----
+  function renderXraySpectrum(elems, allElems, selectedSet, opts = {}, w = 560, h = 250) {
+    const mode = opts.mode === "moseley" ? "moseley" : "spectrum";
+    if (mode === "moseley") {
+      const series = [
+        ["xray_k_edge", "K-edge", "#EF4444"],
+        ["xray_kb1", "Kβ1", "#F59E0B"],
+        ["xray_ka1", "Kα1", "#3B82F6"],
+        ["xray_l3_edge", "L₃-edge", "#A855F7"],
+        ["xray_la1", "Lα1", "#10B981"],
+      ];
+      const ml = 54, mr = 16, mt = 14, mb = 36;
+      const pw = w - ml - mr, ph = h - mt - mb;
+      let maxSqrt = 1;
+      allElems.forEach((e) => series.forEach(([k]) => { if (e[k] > 0) maxSqrt = Math.max(maxSqrt, Math.sqrt(e[k])); }));
+      const sx = (z) => ml + (z / 100) * pw;
+      const sy = (sq) => mt + ph - (sq / (maxSqrt * 1.06)) * ph;
+
+      const gridInner = ticksHtml(ml, mt, pw, ph, 0, 100, 0, maxSqrt * 1.06, (v) => `${Math.round(v)}`, (v) => v.toFixed(1));
+      let inner = "";
+      series.forEach(([key, lbl, col]) => {
+        const pts = allElems.filter((e) => e[key] > 0).sort((a, b) => a.z - b.z);
+        if (pts.length > 1) {
+          inner += `<polyline points="${pts.map((e) => `${sx(e.z).toFixed(1)},${sy(Math.sqrt(e[key])).toFixed(1)}`).join(" ")}" fill="none" stroke="${col}" stroke-width="1.5" opacity="0.8"/>`;
+        }
+        for (const e of pts) {
+          const sel = selectedSet.has(e.z);
+          const tip = `${e.symbol} (Z=${e.z}) ${lbl}: ${e[key]} keV (√E=${Math.sqrt(e[key]).toFixed(2)})`;
+          inner += `<circle class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" cx="${sx(e.z).toFixed(1)}" cy="${sy(Math.sqrt(e[key])).toFixed(1)}" r="${sel ? 4.2 : 2.1}" fill="${col}" ${sel ? 'stroke="#fff" stroke-width="1.2"' : 'opacity="0.72"'} style="cursor:pointer"/>`;
+        }
+      });
+      const legend = series.map(([, lbl, col]) => `<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${lbl}</span>`).join("");
+      return `<div class="diag-legend"><strong>Moseley's Law (√E vs Z)</strong> ${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "Atomic Number (Z)", "√E (keV¹/²)", gridInner, { xMin: 0, xMax: 100, yMin: 0, yMax: maxSqrt * 1.06, xName: "Z", yName: "√E" }, inner)}`;
+    }
+
+    const pool = elems.filter((e) => e.xray_ka1 || e.xray_k_edge || e.xray_la1).slice(0, 4);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements with X-ray data (Li–Am) to view emission lines &amp; absorption edges.</div>`;
+    }
+    const logX = Boolean(opts.logX);
+    const eVals = [];
+    pool.forEach((e) => ["xray_ka1", "xray_kb1", "xray_la1", "xray_k_edge", "xray_l3_edge"].forEach((k) => { if (e[k] > 0) eVals.push(e[k]); }));
+    const rawMin = Math.min(...eVals), rawMax = Math.max(...eVals);
+    const xMin = logX ? Math.log10(rawMin * 0.7) : Math.max(0, rawMin * 0.65);
+    const xMax = logX ? Math.log10(rawMax * 1.35) : rawMax * 1.2;
+    const ml = 50, mr = 16, mt = 18, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const tx = (v) => (logX ? Math.log10(v) : v);
+    const sx = (v) => ml + ((tx(v) - xMin) / (xMax - xMin || 1)) * pw;
+    const sy = (u) => mt + ph - (u / 1.15) * ph;
+
+    const gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, 0, 1.15, (v) => fmtAxisVal(v, logX), (v) => v.toFixed(1));
+    let inner = "";
+    const legend = [];
+
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      // Photoabsorption edge curve (mu ~ E^-3 with step jumps at L3 and K edges)
+      const curvePts = [];
+      const steps = 110;
+      for (let i = 0; i <= steps; i++) {
+        const xv = logX ? Math.pow(10, xMin + (i / steps) * (xMax - xMin)) : xMin + (i / steps) * (xMax - xMin);
+        if (xv <= 0.01) continue;
+        let amp = 0.06;
+        if (e.xray_k_edge && xv >= e.xray_k_edge) amp = 0.92 * Math.pow(e.xray_k_edge / xv, 2.5) + 0.06;
+        else if (e.xray_l3_edge && xv >= e.xray_l3_edge) amp = 0.42 * Math.pow(e.xray_l3_edge / xv, 2.5) + 0.05;
+        else if (e.xray_k_edge) amp = Math.min(0.32, 0.08 * Math.pow(e.xray_k_edge / Math.max(xv, 0.05), 1.0));
+        curvePts.push(`${sx(xv).toFixed(1)},${sy(Math.min(1.08, amp)).toFixed(1)}`);
+      }
+      if (curvePts.length > 1) {
+        inner += `<polyline points="${curvePts.join(" ")}" fill="none" stroke="${col}" stroke-width="1.3" opacity="0.48"/>`;
+      }
+      const marks = [
+        ["xray_ka1", "Kα1", 1.0, false],
+        ["xray_kb1", "Kβ1", 0.28, true],
+        ["xray_la1", "Lα1", 0.62, false],
+        ["xray_k_edge", "K-edge", 1.05, true],
+        ["xray_l3_edge", "L₃", 0.48, true],
+      ];
+      marks.forEach(([k, lbl, ht, dashed]) => {
+        if (!e[k]) return;
+        const x = sx(e[k]);
+        const tip = `${e.symbol} ${lbl}: ${e[k]} keV`;
+        inner += `<line class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x1="${x.toFixed(1)}" y1="${sy(0).toFixed(1)}" x2="${x.toFixed(1)}" y2="${sy(ht).toFixed(1)}" stroke="${col}" stroke-width="${dashed ? 1.4 : 2.3}" ${dashed ? 'stroke-dasharray="3,2"' : ""} style="cursor:pointer"/>`;
+        if (pool.length <= 2 || lbl === "Kα1" || lbl === "K-edge") {
+          inner += `<text x="${x.toFixed(1)}" y="${(sy(ht) - 3).toFixed(1)}" text-anchor="middle" fill="${col}" font-size="8.5" font-weight="600" pointer-events="none">${e.symbol} ${lbl}</text>`;
+        }
+      });
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol} (Kα1 ${e.xray_ka1 ?? "—"}, K-edge ${e.xray_k_edge ?? "—"} keV)</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, `Photon Energy (keV${logX ? ", log" : ""})`, "Norm. Intensity / μ(E)", gridInner, { xMin, xMax, yMin: 0, yMax: 1.15, xLog: logX, xName: "E", xUnit: "keV" }, inner)}`;
+  }
+
+  // ---- 11. Interactive Atomic Emission & Absorption Spectrum Strip ----
+  function wavelengthToRgb(nm) {
+    let r = 0, g = 0, b = 0;
+    if (nm < 380) { r = 0.55; g = 0.25; b = 0.95; }
+    else if (nm < 440) { r = -(nm - 440) / 60; g = 0; b = 1; }
+    else if (nm < 490) { r = 0; g = (nm - 440) / 50; b = 1; }
+    else if (nm < 510) { r = 0; g = 1; b = -(nm - 510) / 20; }
+    else if (nm < 580) { r = (nm - 510) / 70; g = 1; b = 0; }
+    else if (nm < 645) { r = 1; g = -(nm - 645) / 65; b = 0; }
+    else if (nm <= 780) { r = 1; g = 0; b = 0; }
+    else { r = 0.65; g = 0.08; b = 0.08; }
+    let f = 1.0;
+    if (nm < 380) f = 0.55;
+    else if (nm < 420) f = 0.35 + 0.65 * (nm - 380) / 40;
+    else if (nm > 700 && nm <= 780) f = 0.35 + 0.65 * (780 - nm) / 80;
+    else if (nm > 780) f = 0.48;
+    const to255 = (c) => Math.round(Math.max(0, Math.min(255, Math.pow(c * f, 0.85) * 255)));
+    return `rgb(${to255(r)},${to255(g)},${to255(b)})`;
+  }
+
+  function decodeEmissionLines(e) {
+    if (!Array.isArray(e?.emission_lines)) return [];
+    return e.emission_lines.map((code) => ({ nm: Math.floor(code / 10) / 10, rel: code % 10 })).sort((a, b) => a.nm - b.nm);
+  }
+
+  function renderEmissionSpectrum(elems, opts = {}, w = 560, h = 250) {
+    const mode = opts.mode === "absorption" ? "absorption" : "emission";
+    const range = opts.range === "uvvis" ? "uvvis" : "vis";
+    const lMin = range === "uvvis" ? 200 : 380;
+    const lMax = range === "uvvis" ? 800 : 780;
+
+    const pool = elems.filter((e) => Array.isArray(e.emission_lines) && e.emission_lines.length).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements with NIST emission lines (H–U) to render spectral strips (e.g. H, He, Na, Hg, Ne, Cu).</div>`;
+    }
+
+    const ml = 54, mr = 18, mt = 24, mb = 34;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const sx = (nm) => ml + ((nm - lMin) / (lMax - lMin)) * pw;
+    const stripGap = pool.length > 1 ? 6 : 0;
+    const stripH = Math.max(18, (ph - stripGap * (pool.length - 1)) / pool.length);
+
+    const gid = `lpt-spec-${++clipSeq}`;
+    let defs = "";
+    if (mode === "absorption") {
+      const stops = [];
+      for (let i = 0; i <= 16; i++) {
+        const lam = lMin + (i / 16) * (lMax - lMin);
+        stops.push(`<stop offset="${((i / 16) * 100).toFixed(1)}%" stop-color="${wavelengthToRgb(lam)}"/>`);
+      }
+      defs = `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">${stops.join("")}</linearGradient></defs>`;
+    }
+
+    let inner = defs;
+    // Bottom nm ticks + top eV ticks
+    const nx = 6;
+    for (let i = 0; i <= nx; i++) {
+      const f = i / nx;
+      const lam = lMin + f * (lMax - lMin);
+      const x = ml + f * pw;
+      inner += `<text x="${x.toFixed(1)}" y="${mt + ph + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="10">${Math.round(lam)}</text>`;
+      inner += `<text x="${x.toFixed(1)}" y="${mt - 7}" text-anchor="middle" fill="var(--text-muted)" font-size="9">${(1239.84 / lam).toFixed(2)} eV</text>`;
+    }
+
+    const legend = [];
+    pool.forEach((e, idx) => {
+      const y0 = mt + idx * (stripH + stripGap);
+      inner += `<rect x="${ml}" y="${y0.toFixed(1)}" width="${pw}" height="${stripH.toFixed(1)}" rx="3" fill="${mode === "absorption" ? `url(#${gid})` : "#080B12"}" stroke="var(--border-strong)" stroke-width="0.9"/>`;
+      inner += `<text x="${ml - 7}" y="${(y0 + stripH / 2 + 4).toFixed(1)}" text-anchor="end" fill="var(--text)" font-size="11" font-weight="700">${e.symbol}</text>`;
+      const lines = decodeEmissionLines(e);
+      lines.forEach((ln) => {
+        if (ln.nm < lMin || ln.nm > lMax) return;
+        const x = sx(ln.nm);
+        const col = mode === "absorption" ? "#080B12" : wavelengthToRgb(ln.nm);
+        const sw = Math.max(1.2, (ln.rel / 9) * 3.8);
+        const tip = `${e.symbol}: ${ln.nm.toFixed(1)} nm (${(1239.84 / ln.nm).toFixed(2)} eV) · Rel I=${ln.rel}/9${e.flame_color ? ` · Flame: ${e.flame_color}` : ""}`;
+        if (mode === "emission") {
+          inner += `<line x1="${x.toFixed(1)}" y1="${(y0 + 1).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y0 + stripH - 1).toFixed(1)}" stroke="${col}" stroke-width="${(sw + 3.2).toFixed(1)}" opacity="0.26" pointer-events="none"/>`;
+        }
+        inner += `<line class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x1="${x.toFixed(1)}" y1="${(y0 + 1).toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y0 + stripH - 1).toFixed(1)}" stroke="${col}" stroke-width="${sw.toFixed(1)}" opacity="${(0.45 + 0.55 * (ln.rel / 9)).toFixed(2)}" style="cursor:pointer"/>`;
+      });
+      legend.push(`<span class="diag-leg-item"><strong>${e.symbol}</strong>${e.flame_color ? ` (${esc(e.flame_color)})` : ""}</span>`);
+    });
+
+    return `<div class="diag-legend">${legend.join("")}<span class="diag-leg-item" style="color:var(--text-muted)">${mode === "emission" ? "Emission" : "Absorption (Fraunhofer)"} · NIST ASD</span></div><svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet">${inner}<text x="${ml + pw / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="11" font-weight="600">Wavelength λ (nm)</text></svg>`;
+  }
+
+  // ---- 12. NMR Spectrometer Larmor Frequency & Receptivity Chart ----
+  function renderNMRReference(elems, allElems, opts = {}, w = 560, h = 250) {
+    const B0 = Number(opts.fieldT) || 11.7433;
+    const nuH = 42.577 * B0;
+    let pool = elems.filter((e) => e.nmr_gamma != null && e.nmr_receptivity > 0).slice(0, 6);
+    if (!pool.length) {
+      pool = ["H", "F", "P", "C", "N"].map((s) => allElems.find((e) => e.symbol === s)).filter(Boolean);
+    }
+    if (!pool.length) return `<div class="empty-hint">Select NMR-active elements (e.g. H, C, N, F, P, Na, Al) to inspect Larmor frequencies &amp; receptivity.</div>`;
+
+    const ml = 88, mr = 22, mt = 20, mb = 28;
+    const pw = w - ml - mr;
+    const rulerY = mt + 26;
+    const sxFreq = (f) => ml + (Math.min(nuH * 1.03, f) / (nuH * 1.03)) * pw;
+
+    let inner = `<text x="${ml}" y="${mt - 4}" fill="var(--text-muted)" font-size="9.5" font-weight="600">RF Larmor Frequency at ${B0.toFixed(2)} T (${Math.round(nuH)} MHz ¹H)</text>`;
+    inner += `<line x1="${ml}" y1="${rulerY}" x2="${ml + pw}" y2="${rulerY}" stroke="var(--border-strong)" stroke-width="1.5"/>`;
+    for (let i = 0; i <= 5; i++) {
+      const f = (i / 5) * nuH;
+      const x = sxFreq(f);
+      inner += `<line x1="${x.toFixed(1)}" y1="${rulerY - 4}" x2="${x.toFixed(1)}" y2="${rulerY + 4}" stroke="var(--border-strong)" stroke-width="1"/>`;
+      inner += `<text x="${x.toFixed(1)}" y="${rulerY + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5">${Math.round(f)}</text>`;
+    }
+
+    // Top markers
+    pool.forEach((e) => {
+      const nu = Math.abs(e.nmr_gamma) * B0;
+      const col = e.nmr_active === "Spin-1/2" ? "#2563EB" : "#D97706";
+      const x = sxFreq(nu);
+      const iso = (e.nmr_isotope || e.symbol).split(" ")[0];
+      const negTag = e.nmr_gamma < 0 ? " (−γ)" : "";
+      const tip = `${iso}: ν₀=${nu.toFixed(2)} MHz · γ/2π=${e.nmr_gamma} MHz/T · Dc=${e.nmr_receptivity}${e.nmr_quadrupole != null ? ` · Q=${e.nmr_quadrupole} fm²` : ""}`;
+      inner += `<line class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x1="${x.toFixed(1)}" y1="${rulerY - 14}" x2="${x.toFixed(1)}" y2="${rulerY + 2}" stroke="${col}" stroke-width="2.4" ${e.nmr_gamma < 0 ? 'stroke-dasharray="2,2"' : ""} style="cursor:pointer"/>`;
+      inner += `<text x="${x.toFixed(1)}" y="${rulerY - 17}" text-anchor="middle" fill="${col}" font-size="8.5" font-weight="700" pointer-events="none">${esc(iso + negTag)}</text>`;
+    });
+
+    // Bottom horizontal log10 receptivity bar chart
+    const barTop = rulerY + 30;
+    const barAreaH = h - barTop - mb;
+    const rowH = Math.min(28, barAreaH / pool.length);
+    const lMin = -3, lMax = 4.2;
+    const sxRec = (lr) => ml + ((Math.max(lMin, Math.min(lMax, lr)) - lMin) / (lMax - lMin)) * pw;
+    const xC13 = sxRec(0);
+    inner += `<line x1="${xC13.toFixed(1)}" y1="${barTop - 4}" x2="${xC13.toFixed(1)}" y2="${barTop + rowH * pool.length + 2}" stroke="var(--text-muted)" stroke-dasharray="3,3" stroke-width="1"/>`;
+    inner += `<text x="${xC13.toFixed(1)}" y="${barTop + rowH * pool.length + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5">¹³C = 1</text>`;
+    inner += `<text x="${sxRec(-3).toFixed(1)}" y="${barTop + rowH * pool.length + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5">10⁻³</text>`;
+    inner += `<text x="${sxRec(3).toFixed(1)}" y="${barTop + rowH * pool.length + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5">10³</text>`;
+
+    pool.forEach((e, idx) => {
+      const y = barTop + idx * rowH;
+      const bh = Math.max(8, rowH - 7);
+      const col = e.nmr_active === "Spin-1/2" ? "#2563EB" : "#D97706";
+      const iso = (e.nmr_isotope || e.symbol).split(" ")[0];
+      const nu = Math.abs(e.nmr_gamma) * B0;
+      const bx = sxRec(Math.log10(Math.max(1e-4, e.nmr_receptivity)));
+      const tip = `${e.nmr_isotope || e.symbol} · ν₀=${nu.toFixed(2)} MHz · Dc=${e.nmr_receptivity}${e.nmr_quadrupole != null ? ` · Q=${e.nmr_quadrupole} fm²` : ""}`;
+      inner += `<text x="${ml - 6}" y="${(y + bh / 2 + 3).toFixed(1)}" text-anchor="end" fill="var(--text)" font-size="9.5" font-weight="600">${esc(iso)}</text>`;
+      inner += `<rect class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x="${ml}" y="${y.toFixed(1)}" width="${Math.max(3, bx - ml).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="${col}" opacity="0.82" style="cursor:pointer"/>`;
+      const meta = `${nu.toFixed(1)} MHz · Dc=${fmtAxisVal(e.nmr_receptivity)}`;
+      inner += `<text x="${Math.min(ml + pw - 2, bx + 5).toFixed(1)}" y="${(y + bh / 2 + 3).toFixed(1)}" text-anchor="${bx > ml + pw - 85 ? "end" : "start"}" fill="var(--text-muted)" font-size="8.5" pointer-events="none">${esc(meta)}</text>`;
+    });
+
+    const legend = `<span class="diag-leg-item"><span class="diag-dot" style="background:#2563EB"></span>Spin-1/2</span><span class="diag-leg-item"><span class="diag-dot" style="background:#D97706"></span>Quadrupolar</span><span class="diag-leg-item">Dashed = negative γ (inverted NOE)</span>`;
+    return `<div class="diag-legend">${legend}</div><svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet">${inner}<text x="${ml + pw / 2}" y="${h - 4}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="600">Relative Receptivity Dᶜ (log₁₀, ¹³C = 1)</text></svg>`;
+  }
+
+  // ---- 13. Nuclear Binding Energy Curve & Natural Isotope Mass Spectrum ----
+  function renderNuclearView(elems, allElems, selectedSet, opts = {}, w = 560, h = 250) {
+    const mode = opts.mode === "isotopes" ? "isotopes" : "binding";
+    if (mode === "isotopes") {
+      const pool = elems.slice(0, 4);
+      if (!pool.length) return `<div class="empty-hint">Select elements to inspect natural isotope abundance mass spectra.</div>`;
+      const ml = 46, mr = 14, mt = 18, mb = 34;
+      const pw = w - ml - mr, ph = h - mt - mb;
+      const colsN = pool.length <= 2 ? pool.length : 2;
+      const rowsN = Math.ceil(pool.length / colsN);
+      const cellW = pw / colsN, cellH = ph / rowsN;
+      let inner = "";
+      pool.forEach((e, idx) => {
+        const cr = Math.floor(idx / colsN), cc = idx % colsN;
+        const x0 = ml + cc * cellW + 10, y0 = mt + cr * cellH + 14;
+        const cw = cellW - 22, ch = cellH - 28;
+        inner += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="var(--surface-alt)" stroke="var(--border)" rx="3"/>`;
+        inner += `<text x="${(x0 + cw / 2).toFixed(1)}" y="${(y0 - 4).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="10" font-weight="700">${e.symbol} (Z=${e.z})</text>`;
+        const raw = e.stable_isotopes_abundances || "";
+        const parsed = [];
+        const re = /(\d+)\s*\(([0-9.]+)%\)/g;
+        let m;
+        while ((m = re.exec(raw)) !== null) parsed.push({ A: Number(m[1]), ab: Number(m[2]) });
+        if (!parsed.length) {
+          inner += `<text x="${(x0 + cw / 2).toFixed(1)}" y="${(y0 + ch / 2 + 3).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="9">Radioactive (no stable isotopes)</text>`;
+          return;
+        }
+        parsed.sort((a, b) => a.A - b.A);
+        const bw = Math.min(26, (cw - 16) / parsed.length);
+        const maxAb = Math.max(10, ...parsed.map((p) => p.ab));
+        parsed.forEach((p, j) => {
+          const cx = x0 + 8 + ((j + 0.5) / parsed.length) * (cw - 16);
+          const bh = (p.ab / (maxAb * 1.15)) * (ch - 14);
+          const by = y0 + ch - bh;
+          const col = PALETTE[idx % PALETTE.length];
+          const tip = `${p.A}${e.symbol}: ${p.ab}% natural abundance`;
+          inner += `<rect class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" x="${(cx - bw / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(4, bw - 2).toFixed(1)}" height="${bh.toFixed(1)}" rx="1.5" fill="${col}" opacity="0.85"/>`;
+          if (parsed.length <= 7 || p.ab >= 5) {
+            inner += `<text x="${cx.toFixed(1)}" y="${(y0 + ch + 10).toFixed(1)}" text-anchor="middle" fill="var(--text-muted)" font-size="8">${p.A}</text>`;
+            inner += `<text x="${cx.toFixed(1)}" y="${(by - 2).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="7.5">${p.ab >= 1 ? Math.round(p.ab) : p.ab.toFixed(1)}%</text>`;
+          }
+        });
+      });
+      return `<div class="diag-legend"><strong>Natural Isotope Mass Spectrum</strong> <span class="diag-leg-item">NUBASE2020 / IUPAC</span></div><svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet">${inner}<text x="${ml + pw / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="600">Mass Number (A)</text></svg>`;
+    }
+
+    // Binding energy B/A vs Mass Number A + Kirson (2008) Weizsäcker SEMF overlay
+    const pts = allElems.filter((e) => e.nuclear_binding_energy > 0).map((e) => {
+      const A = parseInt(e.dominant_isotope, 10) || Math.round(e.atomic_weight);
+      return { e, A, ba: e.nuclear_binding_energy, sel: selectedSet.has(e.z) };
+    }).sort((a, b) => a.A - b.A);
+    if (!pts.length) return `<div class="empty-hint">Nuclear binding energy data unavailable.</div>`;
+    const ml = 50, mr = 16, mt = 14, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const xMin = 0, xMax = 300, yMin = 5.0, yMax = 9.2;
+    const sx = (a) => ml + ((a - xMin) / (xMax - xMin)) * pw;
+    const sy = (b) => mt + ph - ((Math.max(yMin, Math.min(yMax, b)) - yMin) / (yMax - yMin)) * ph;
+
+    const gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => `${Math.round(v)}`, (v) => v.toFixed(1));
+    let inner = "";
+    // Weizsäcker liquid-drop smooth curve (Kirson 2008)
+    const av = 15.56, as = 17.23, ac = 0.697, aa = 23.285;
+    const semf = [];
+    for (let A = 4; A <= 296; A += 4) {
+      const a23 = Math.pow(A, 2 / 3);
+      const zStar = (A + (ac / (4 * aa)) * a23) / (2 + (ac / (2 * aa)) * a23);
+      const ba = av - as / Math.cbrt(A) - (ac * zStar * (zStar - 1)) / Math.pow(A, 4 / 3) - (aa * Math.pow(A - 2 * zStar, 2)) / (A * A);
+      if (ba >= yMin && ba <= yMax) semf.push(`${sx(A).toFixed(1)},${sy(ba).toFixed(1)}`);
+    }
+    inner += `<polyline points="${semf.join(" ")}" fill="none" stroke="var(--text-muted)" stroke-width="1.3" stroke-dasharray="4,3" opacity="0.75"/>`;
+    inner += `<polyline points="${pts.map((p) => `${sx(p.A).toFixed(1)},${sy(p.ba).toFixed(1)}`).join(" ")}" fill="none" stroke="#3B82F6" stroke-width="1.5" opacity="0.7"/>`;
+    const magic = new Set(["He", "C", "O", "Fe", "Ni", "Pb", "U"]);
+    for (const p of pts) {
+      const tip = `${p.A}${p.e.symbol} (Z=${p.e.z}) · B/A = ${p.ba.toFixed(3)} MeV/nucleon`;
+      inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(tip)}" cx="${sx(p.A).toFixed(1)}" cy="${sy(p.ba).toFixed(1)}" r="${p.sel ? 4.6 : 2.3}" fill="${p.sel ? "#F59E0B" : "#3B82F6"}" ${p.sel ? 'stroke="#fff" stroke-width="1.2"' : 'opacity="0.8"'} style="cursor:pointer"/>`;
+      if (p.sel || magic.has(p.e.symbol)) {
+        inner += `<text x="${sx(p.A).toFixed(1)}" y="${(sy(p.ba) - 6).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="8.5" font-weight="${p.sel ? 700 : 600}" pointer-events="none">${p.A}${p.e.symbol}</text>`;
+      }
+    }
+    const legend = `<span class="diag-leg-item"><span class="diag-dot" style="background:#3B82F6"></span>AME2020</span><span class="diag-leg-item">--- Weizsäcker Liquid-Drop</span><span class="diag-leg-item"><span class="diag-dot" style="background:#F59E0B"></span>Selected</span>`;
+    return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, "Mass Number (A)", "B/A (MeV / nucleon)", gridInner, { xMin, xMax, yMin, yMax, xName: "A", yName: "B/A", yUnit: "MeV" }, inner)}`;
+  }
+
+  // ---- 14. Ashby Material Selection Maps (4 Engineering Presets) ----
+  function drawIsoLine(sx, sy, xMin, xMax, yMin, yMax, slope, intercept, label, stroke, dash = "4,3") {
+    const pts = [];
+    const yAtMin = slope * xMin + intercept;
+    if (yAtMin >= yMin && yAtMin <= yMax) pts.push([xMin, yAtMin]);
+    const yAtMax = slope * xMax + intercept;
+    if (yAtMax >= yMin && yAtMax <= yMax) pts.push([xMax, yAtMax]);
+    if (Math.abs(slope) > 1e-6) {
+      const xAtMin = (yMin - intercept) / slope;
+      if (xAtMin > xMin && xAtMin < xMax) pts.push([xAtMin, yMin]);
+      const xAtMax = (yMax - intercept) / slope;
+      if (xAtMax > xMin && xAtMax < xMax) pts.push([xAtMax, yMax]);
+    }
+    if (pts.length < 2) return "";
+    const [x1, y1] = pts[0], [x2, y2] = pts[1];
+    const px1 = sx(x1), py1 = sy(y1), px2 = sx(x2), py2 = sy(y2);
+    const mx = (px1 + px2) / 2, my = (py1 + py2) / 2;
+    let ang = (Math.atan2(py2 - py1, px2 - px1) * 180) / Math.PI;
+    if (ang > 90 || ang < -90) ang += 180;
+    return `<line x1="${px1.toFixed(1)}" y1="${py1.toFixed(1)}" x2="${px2.toFixed(1)}" y2="${py2.toFixed(1)}" stroke="${stroke}" stroke-width="1.2" stroke-dasharray="${dash}" opacity="0.72"/>
+      <text x="${mx.toFixed(1)}" y="${(my - 3).toFixed(1)}" text-anchor="middle" fill="${stroke}" font-size="8.5" font-weight="600" transform="rotate(${ang.toFixed(1)} ${mx.toFixed(1)} ${(my - 3).toFixed(1)})" pointer-events="none">${esc(label)}</text>`;
+  }
+
+  function renderAshbyMap(allElems, selectedSet, opts = {}, w = 560, h = 250) {
+    const preset = ["stiffness", "wf", "pugh", "thermal"].includes(opts.preset) ? opts.preset : "stiffness";
+    const wfScope = opts.wfScope === "all" ? "all" : "metals";
+    const getColor = opts.getColor || (() => "#3B82F6");
+    let xLabel = "", yLabel = "", title = "", pts = [], isoFn = null;
+
+    if (preset === "stiffness") {
+      xLabel = "Density ρ (g/cm³, log)"; yLabel = "Young's Modulus E (GPa, log)"; title = "Ashby: Stiffness vs Density";
+      pts = allElems.filter((e) => e.standard_phase !== "Gas" && e.density > 0.05 && e.youngs_modulus > 0).map((e) => ({ e, x: Math.log10(e.density), y: Math.log10(e.youngs_modulus), tip: `${e.symbol}: E=${e.youngs_modulus} GPa, ρ=${e.density} g/cm³, E/ρ=${(e.youngs_modulus / e.density).toFixed(1)}` }));
+      isoFn = (sx, sy, x0, x1, y0, y1) =>
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, Math.log10(10), "E/ρ = 10", "#10B981", "4,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, Math.log10(26), "E/ρ = 26", "#10B981", "4,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 2, 2 * Math.log10(5), "E½/ρ = 5", "#F59E0B", "2,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 3, 3 * Math.log10(2), "E⅓/ρ = 2", "#A855F7", "2,4");
+    } else if (preset === "wf") {
+      xLabel = "Electrical Conductivity σ (MS/m, log)"; yLabel = "Thermal Conductivity κ (W/m·K, log)"; title = "Wiedemann–Franz (300 K)";
+      pts = allElems.filter((e) => e.thermal_conductivity > 0 && e.electrical_conductivity > 0 && (wfScope === "all" || e.electrical_conductivity >= 0.1)).map((e) => ({ e, x: Math.log10(e.electrical_conductivity), y: Math.log10(e.thermal_conductivity), tip: `${e.symbol}: κ=${e.thermal_conductivity} W/m·K, σ=${e.electrical_conductivity} MS/m, L=${(e.thermal_conductivity / (e.electrical_conductivity * 3)).toFixed(2)}×10⁻⁸` }));
+      isoFn = (sx, sy, x0, x1, y0, y1) =>
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, 0.865, "WF L₀ = 2.44×10⁻⁸", "#3B82F6", "5,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, 0.865 + 0.301, "+2×", "var(--text-muted)", "2,4") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, 0.865 - 0.301, "−2×", "var(--text-muted)", "2,4");
+    } else if (preset === "pugh") {
+      xLabel = "Pugh Ratio B/G (log)"; yLabel = "Young's Modulus E (GPa, log)"; title = "Pugh Ductility vs Stiffness";
+      pts = allElems.filter((e) => e.bulk_modulus > 0 && e.shear_modulus > 0 && e.youngs_modulus > 0).map((e) => {
+        const bg = e.bulk_modulus / e.shear_modulus;
+        return { e, x: Math.log10(bg), y: Math.log10(e.youngs_modulus), tip: `${e.symbol}: B/G=${bg.toFixed(2)} (${bg >= 1.75 ? "Ductile" : "Brittle"}), E=${e.youngs_modulus} GPa` };
+      });
+    } else {
+      xLabel = "Thermal Expansion αL (10⁻⁶ K⁻¹, log)"; yLabel = "Thermal Conductivity κ (W/m·K, log)"; title = "Thermal Distortion (κ/αL)";
+      pts = allElems.filter((e) => e.thermal_conductivity > 0 && e.thermal_expansion > 0).map((e) => ({ e, x: Math.log10(e.thermal_expansion), y: Math.log10(e.thermal_conductivity), tip: `${e.symbol}: κ=${e.thermal_conductivity}, αL=${e.thermal_expansion}, κ/αL=${(e.thermal_conductivity / e.thermal_expansion).toFixed(1)} MW/m` }));
+      isoFn = (sx, sy, x0, x1, y0, y1) =>
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, Math.log10(1), "1 MW/m", "#10B981", "4,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, Math.log10(5), "5 MW/m", "#10B981", "4,3") +
+        drawIsoLine(sx, sy, x0, x1, y0, y1, 1, Math.log10(20), "20 MW/m", "#10B981", "4,3");
+    }
+
+    if (pts.length < 2) return `<div class="empty-hint">Insufficient data for this Ashby map.</div>`;
+    const ml = 58, mr = 18, mt = 16, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const [xMin, xMax] = padRange(Math.min(...pts.map((p) => p.x)), Math.max(...pts.map((p) => p.x)), 0.08);
+    const [yMin, yMax] = padRange(Math.min(...pts.map((p) => p.y)), Math.max(...pts.map((p) => p.y)), 0.1);
+    const sx = (v) => ml + ((v - xMin) / (xMax - xMin)) * pw;
+    const sy = (v) => mt + ph - ((v - yMin) / (yMax - yMin)) * ph;
+
+    let gridInner = ticksHtml(ml, mt, pw, ph, xMin, xMax, yMin, yMax, (v) => fmtAxisVal(v, true), (v) => fmtAxisVal(v, true));
+    let inner = "";
+    if (preset === "pugh") {
+      const x175 = sx(Math.log10(1.75));
+      if (x175 > ml && x175 < ml + pw) {
+        inner += `<rect x="${ml}" y="${mt}" width="${(x175 - ml).toFixed(1)}" height="${ph}" fill="rgba(239,68,68,0.08)"/>`;
+        inner += `<rect x="${x175.toFixed(1)}" y="${mt}" width="${(ml + pw - x175).toFixed(1)}" height="${ph}" fill="rgba(16,185,129,0.08)"/>`;
+        inner += `<line x1="${x175.toFixed(1)}" y1="${mt}" x2="${x175.toFixed(1)}" y2="${mt + ph}" stroke="#F59E0B" stroke-width="1.5" stroke-dasharray="4,3"/>`;
+        inner += `<text x="${(x175 - 5).toFixed(1)}" y="${mt + 13}" text-anchor="end" fill="#EF4444" font-size="9" font-weight="700">Brittle (&lt;1.75)</text>`;
+        inner += `<text x="${(x175 + 5).toFixed(1)}" y="${mt + 13}" text-anchor="start" fill="#10B981" font-size="9" font-weight="700">Ductile (&gt;1.75)</text>`;
+      }
+    } else if (isoFn) {
+      inner += isoFn(sx, sy, xMin, xMax, yMin, yMax);
+    }
+
+    for (const p of pts) {
+      const sel = selectedSet.has(p.e.z);
+      const col = getColor(p.e);
+      inner += `<circle class="sc-pt" data-z="${p.e.z}" data-tip="${esc(p.tip)}" cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="${sel ? 5 : 3.2}" fill="${col}" ${sel ? 'stroke="#fff" stroke-width="1.3"' : 'opacity="0.8"'} style="cursor:pointer"/>`;
+      if (sel || ["Fe", "Al", "Ti", "Cu", "W", "Be", "C", "Si", "Ag", "Au", "Pb", "Mg"].includes(p.e.symbol)) {
+        inner += `<text x="${(sx(p.x) + 5).toFixed(1)}" y="${(sy(p.y) + 3).toFixed(1)}" fill="var(--text)" font-size="8.5" font-weight="${sel ? 700 : 500}" pointer-events="none">${p.e.symbol}</text>`;
+      }
+    }
+
+    return `<div class="diag-legend"><strong>${title}</strong> <span class="diag-leg-item">n = ${pts.length}</span></div>${svgFrame(w, h, ml, mr, mt, mb, xLabel, yLabel, gridInner, { xMin, xMax, yMin, yMax, xLog: true, yLog: true, xName: "x", yName: "y" }, inner)}`;
+  }
+
+  // ---- 15. Seawater Galvanic Series & Pairwise Compatibility Matrix ----
+  function renderGalvanicMatrix(elems, allElems, selectedSet, opts = {}, w = 560, h = 250) {
+    const mode = opts.mode === "matrix" ? "matrix" : "series";
+    const galvAll = allElems.filter((e) => e.galvanic_potential != null).sort((a, b) => a.galvanic_potential - b.galvanic_potential);
+    if (!galvAll.length) return `<div class="empty-hint">Galvanic potential data unavailable.</div>`;
+
+    if (mode === "matrix") {
+      const selGalv = elems.filter((e) => e.galvanic_potential != null).slice(0, 8);
+      if (selGalv.length < 2) {
+        return `<div class="empty-hint">Select 2–8 metals with seawater galvanic data (e.g. <strong>Mg, Al, Zn, Fe, Cu, Ni, Ti, Pt</strong>) to view the pairwise compatibility matrix.</div>`;
+      }
+      const hdr = selGalv.map((e) => `<th class="ctr">${e.symbol}<br/><small>${e.galvanic_potential.toFixed(2)}V</small></th>`).join("");
+      const rows = selGalv.map((a) => {
+        const cells = selGalv.map((b) => {
+          if (a.z === b.z) return `<td class="ctr" style="color:var(--text-muted)">—</td>`;
+          const de = Math.abs(a.galvanic_potential - b.galvanic_potential);
+          const cls = de <= 0.15 ? "ok" : (de <= 0.25 ? "warn" : "bad");
+          const anode = a.galvanic_potential < b.galvanic_potential ? a.symbol : b.symbol;
+          return `<td class="ctr" title="Anode (corrodes): ${anode}"><span class="badge ${cls}">${de.toFixed(2)}V</span></td>`;
+        }).join("");
+        return `<tr><td><strong>${a.symbol}</strong> (${a.galvanic_potential.toFixed(2)}V)</td>${cells}</tr>`;
+      }).join("");
+      return `<div class="diag-legend"><strong>MIL-STD-889D Seawater Matrix</strong> <span class="diag-leg-item"><span class="badge ok">≤0.15V</span> Marine OK</span><span class="diag-leg-item"><span class="badge warn">≤0.25V</span> Barrier</span><span class="diag-leg-item"><span class="badge bad">&gt;0.25V</span> Severe</span></div><table class="data-table"><thead><tr><th>Metal</th>${hdr}</tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    const ml = 46, mr = 20, mt = 24, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const eMin = -1.72, eMax = 0.35;
+    const sx = (v) => ml + ((v - eMin) / (eMax - eMin)) * pw;
+    const focus = elems.find((e) => e.galvanic_potential != null) || galvAll.find((e) => e.symbol === "Fe");
+
+    let inner = ticksHtml(ml, mt, pw, ph, eMin, eMax, 0, 1, (v) => `${v.toFixed(1)}V`, () => "", true, 6, 2);
+    if (focus) {
+      const fV = focus.galvanic_potential;
+      inner += `<rect x="${sx(Math.max(eMin, fV - 0.25)).toFixed(1)}" y="${mt}" width="${(sx(Math.min(eMax, fV + 0.25)) - sx(Math.max(eMin, fV - 0.25))).toFixed(1)}" height="${ph}" fill="rgba(245,158,11,0.14)"/>`;
+      inner += `<rect x="${sx(Math.max(eMin, fV - 0.15)).toFixed(1)}" y="${mt}" width="${(sx(Math.min(eMax, fV + 0.15)) - sx(Math.max(eMin, fV - 0.15))).toFixed(1)}" height="${ph}" fill="rgba(16,185,129,0.22)"/>`;
+    }
+    const midY = mt + ph * 0.5;
+    inner += `<line x1="${ml}" y1="${midY}" x2="${ml + pw}" y2="${midY}" stroke="var(--border-strong)" stroke-width="1.2"/>`;
+    galvAll.forEach((e, i) => {
+      const x = sx(e.galvanic_potential);
+      const sel = selectedSet.has(e.z);
+      const row = (i % 4) - 1.5;
+      const ly = midY + row * 32;
+      const col = e.galvanic_potential < -0.55 ? "#EF4444" : (e.galvanic_potential < -0.15 ? "#F59E0B" : "#10B981");
+      const tip = `${e.symbol}: ${e.galvanic_potential.toFixed(2)} V vs SCE (flowing seawater, 25 °C)`;
+      inner += `<line x1="${x.toFixed(1)}" y1="${midY}" x2="${x.toFixed(1)}" y2="${ly.toFixed(1)}" stroke="${col}" stroke-width="${sel ? 2.0 : 0.9}" opacity="0.65"/>`;
+      inner += `<circle class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" cx="${x.toFixed(1)}" cy="${ly.toFixed(1)}" r="${sel ? 5 : 3.2}" fill="${col}" ${sel ? 'stroke="#fff" stroke-width="1.2"' : ""} style="cursor:pointer"/>`;
+      inner += `<text x="${x.toFixed(1)}" y="${(ly + (row < 0 ? -7 : 13)).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="8.5" font-weight="${sel ? 800 : 600}" pointer-events="none">${e.symbol}</text>`;
+    });
+
+    return `<div class="diag-legend"><strong>Seawater Galvanic Ladder (25 °C, pH 8.1)</strong> <span class="diag-leg-item">Passive oxides shift Ti/Cr/Ta noble vs bare E°</span></div>${svgFrame(w, h, ml, mr, mt, mb, "Potential E (V vs SCE; anodic ← → cathodic)", "", inner, { xMin: eMin, xMax: eMax, yMin: 0, yMax: 1, xName: "E", xUnit: "V" })}`;
+  }
+
+  // ---- 16. Geochemical & Biological Reservoir Abundance Profile ----
+  function renderAbundanceProfile(elems, opts = {}, w = 560, h = 250) {
+    const mode = opts.mode === "ci" ? "ci" : "abs";
+    const reservoirs = [
+      ["abundance_universe", "Universe"],
+      ["abundance_meteorite", "CI Chondrite"],
+      ["abundance_mantle", "Silicate Earth"],
+      ["abundance_crust", "Crust"],
+      ["abundance_sea", "Oceans"],
+      ["abundance_human", "Human Body"],
+    ];
+    const pool = elems.filter((e) => reservoirs.some(([k]) => e[k] > 0)).slice(0, 6);
+    if (!pool.length) {
+      return `<div class="empty-hint">Select elements (e.g. Fe, Si, O, Au, Na, Ca) to compare Universe → CI → Mantle → Crust → Ocean → Human abundances.</div>`;
+    }
+    const ml = 56, mr = 18, mt = 16, mb = 38;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const vals = [];
+    pool.forEach((e) => {
+      const ci = e.abundance_meteorite;
+      reservoirs.forEach(([k]) => {
+        if (e[k] > 0) {
+          if (mode === "ci" && ci > 0) vals.push(Math.log10(e[k] / ci));
+          else if (mode === "abs") vals.push(Math.log10(e[k]));
+        }
+      });
+    });
+    if (!vals.length) return `<div class="empty-hint">CI Chondrite baseline missing for selected elements. Switch to Absolute mode or select rocky/metallic elements.</div>`;
+    const [yMin, yMax] = padRange(Math.min(...vals), Math.max(...vals), 0.1);
+    const sx = (i) => ml + (i / (reservoirs.length - 1)) * pw;
+    const sy = (v) => mt + ph - ((v - yMin) / (yMax - yMin || 1)) * ph;
+
+    let gridInner = "";
+    for (let i = 0; i <= 4; i++) {
+      const f = i / 4;
+      const y = mt + ph - f * ph;
+      const yv = yMin + f * (yMax - yMin);
+      gridInner += `<line x1="${ml}" y1="${y}" x2="${ml + pw}" y2="${y}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      gridInner += `<text x="${ml - 6}" y="${y + 3}" text-anchor="end" fill="var(--text-muted)" font-size="9.5">10^${yv.toFixed(1)}</text>`;
+    }
+    reservoirs.forEach(([, lbl], i) => {
+      gridInner += `<line x1="${sx(i).toFixed(1)}" y1="${mt}" x2="${sx(i).toFixed(1)}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      gridInner += `<text x="${sx(i).toFixed(1)}" y="${mt + ph + 15}" text-anchor="middle" fill="var(--text-muted)" font-size="9">${esc(lbl)}</text>`;
+    });
+    if (mode === "ci" && yMin < 0 && yMax > 0) {
+      gridInner += `<line x1="${ml}" y1="${sy(0).toFixed(1)}" x2="${ml + pw}" y2="${sy(0).toFixed(1)}" stroke="var(--text-muted)" stroke-width="1.3" stroke-dasharray="4,3"/>`;
+    }
+
+    let inner = "";
+    const legend = [];
+    pool.forEach((e, idx) => {
+      const col = PALETTE[idx % PALETTE.length];
+      const ci = e.abundance_meteorite;
+      const pts = [];
+      reservoirs.forEach(([k, lbl], i) => {
+        if (!(e[k] > 0)) return;
+        if (mode === "ci" && !(ci > 0)) return;
+        const v = mode === "ci" ? Math.log10(e[k] / ci) : Math.log10(e[k]);
+        const x = sx(i), y = sy(v);
+        pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        const tip = `${e.symbol} (${lbl}): ${fmtAxisVal(e[k])} mg/kg${mode === "ci" ? ` (${fmtAxisVal(e[k] / ci)}× CI)` : ""}`;
+        inner += `<circle class="sc-pt" data-z="${e.z}" data-tip="${esc(tip)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${col}" stroke="#fff" stroke-width="0.9" style="cursor:pointer"/>`;
+      });
+      if (pts.length > 1) inner += `<polyline points="${pts.join(" ")}" fill="none" stroke="${col}" stroke-width="2.0"/>`;
+      legend.push(`<span class="diag-leg-item"><span class="diag-dot" style="background:${col}"></span>${e.symbol}</span>`);
+    });
+
+    const yLbl = mode === "ci" ? "log₁₀ (X / CI Chondrite)" : "log₁₀ Abundance (mg/kg)";
+    return `<div class="diag-legend">${legend.join("")}</div>${svgFrame(w, h, ml, mr, mt, mb, "Reservoir", yLbl, gridInner, null, inner)}`;
+  }
+
+  // ---- 17. Essentiality & Occupational Dosage Window ----
+  function renderDosageWindow(elems, allElems, w = 560, h = 250) {
+    let pool = elems.filter((e) => e.dietary_rda || e.dietary_ul || e.exposure_limit_mg_m3).slice(0, 10);
+    if (!pool.length) {
+      pool = ["Ca", "Mg", "Fe", "Zn", "Cu", "Se", "I", "F", "Pb", "Hg"].map((s) => allElems.find((e) => e.symbol === s)).filter(Boolean);
+    }
+    const ml = 46, mr = 20, mt = 18, mb = 36;
+    const pw = w - ml - mr, ph = h - mt - mb;
+    const lMin = -4, lMax = 4.2;
+    const sx = (v) => ml + ((Math.max(lMin, Math.min(lMax, Math.log10(Math.max(1e-4, v)))) - lMin) / (lMax - lMin)) * pw;
+    const rowH = Math.min(24, ph / pool.length);
+
+    let inner = "";
+    for (let d = -4; d <= 4; d += 1) {
+      const x = ml + ((d - lMin) / (lMax - lMin)) * pw;
+      inner += `<line x1="${x.toFixed(1)}" y1="${mt}" x2="${x.toFixed(1)}" y2="${mt + ph}" stroke="var(--border)" stroke-dasharray="2,3" stroke-width="0.8"/>`;
+      inner += `<text x="${x.toFixed(1)}" y="${mt + ph + 14}" text-anchor="middle" fill="var(--text-muted)" font-size="9">10^${d}</text>`;
+    }
+
+    pool.forEach((e, i) => {
+      const y = mt + i * rowH + rowH * 0.5;
+      const bh = Math.max(7, rowH * 0.45);
+      inner += `<text x="${ml - 7}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--text)" font-size="9.5" font-weight="700">${e.symbol}</text>`;
+      inner += `<line x1="${ml}" y1="${y.toFixed(1)}" x2="${ml + pw}" y2="${y.toFixed(1)}" stroke="var(--border)" stroke-width="0.8"/>`;
+
+      if (e.dietary_rda && e.dietary_ul) {
+        const x1 = sx(e.dietary_rda), x2 = sx(e.dietary_ul);
+        const margin = (e.dietary_ul / e.dietary_rda).toFixed(1);
+        inner += `<rect x="${ml}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(1, x1 - ml).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(59,130,246,0.22)"/>`;
+        inner += `<rect class="sc-pt" data-z="${e.z}" data-tip="${esc(`${e.symbol}: RDA/AI ${e.dietary_rda} – UL ${e.dietary_ul} mg/day (${margin}× margin)`)}" x="${x1.toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(3, x2 - x1).toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="#10B981" opacity="0.85" style="cursor:pointer"/>`;
+        inner += `<rect x="${x2.toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(1, ml + pw - x2).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(239,68,68,0.24)"/>`;
+        inner += `<text x="${Math.min(ml + pw - 4, x2 + 4).toFixed(1)}" y="${(y + 3).toFixed(1)}" fill="var(--text-muted)" font-size="8">${margin}×</text>`;
+      } else if (e.dietary_rda) {
+        const x1 = sx(e.dietary_rda);
+        inner += `<rect x="${ml}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(1, x1 - ml).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(59,130,246,0.22)"/>`;
+        inner += `<rect x="${x1.toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(8, ml + pw - x1).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(16,185,129,0.48)"/>`;
+        const note = e.symbol === "Mg" ? "No total UL (supp. 350 mg/d)" : "No total UL";
+        inner += `<text x="${(ml + pw - 4).toFixed(1)}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="var(--text)" font-size="8">${note}</text>`;
+      } else if (e.dietary_ul) {
+        const x2 = sx(e.dietary_ul);
+        inner += `<rect x="${x2.toFixed(1)}" y="${(y - bh / 2).toFixed(1)}" width="${Math.max(1, ml + pw - x2).toFixed(1)}" height="${bh.toFixed(1)}" fill="rgba(239,68,68,0.24)"/>`;
+      }
+      if (e.exposure_limit_mg_m3 != null) {
+        const shiftDose = e.exposure_limit_mg_m3 * 10;
+        const xs = sx(shiftDose);
+        inner += `<polygon class="sc-pt" data-z="${e.z}" data-tip="${esc(`${e.symbol} 8h Inhaled Shift Dose: ${fmtAxisVal(shiftDose)} mg/day (TWA ${e.exposure_limit_mg_m3} mg/m³ × 10 m³)`)}" points="${xs.toFixed(1)},${(y - 5).toFixed(1)} ${(xs + 4.5).toFixed(1)},${y.toFixed(1)} ${xs.toFixed(1)},${(y + 5).toFixed(1)} ${(xs - 4.5).toFixed(1)},${y.toFixed(1)}" fill="#F59E0B" stroke="#fff" stroke-width="0.7" style="cursor:pointer"/>`;
+      }
+    });
+
+    const legend = `<span class="diag-leg-item"><span class="diag-dot" style="background:#3B82F6"></span>Deficiency</span><span class="diag-leg-item"><span class="diag-dot" style="background:#10B981"></span>Safe (RDA→UL)</span><span class="diag-leg-item"><span class="diag-dot" style="background:#EF4444"></span>Excess (&gt;UL)</span><span class="diag-leg-item"><span class="diag-dot" style="background:#F59E0B"></span>8h Inhaled TWA×10m³</span>`;
+    return `<div class="diag-legend">${legend}</div><svg viewBox="0 0 ${w} ${h}" class="diag-svg" preserveAspectRatio="xMidYMid meet">${inner}<text x="${ml + pw / 2}" y="${h - 6}" text-anchor="middle" fill="var(--text-muted)" font-size="10.5" font-weight="600">Daily Dose (mg/day, log₁₀) · Adult M 19–50 yr (NASEM; Fe F=18 mg/d)</text></svg>`;
+  }
+
   return {
     esc,
     POURBAIX_ELEMENTS: Object.keys(POURBAIX_DB),
@@ -1424,6 +2237,15 @@ window.LitePTDiagrams = (() => {
     renderIESteps,
     renderAlloyTable,
     renderBinaryPhaseDiagram,
+    renderPowderXRD,
+    renderXraySpectrum,
+    renderEmissionSpectrum,
+    renderNMRReference,
+    renderNuclearView,
+    renderAshbyMap,
+    renderGalvanicMatrix,
+    renderAbundanceProfile,
+    renderDosageWindow,
     attachInteractivity,
   };
 })();

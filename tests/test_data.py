@@ -47,6 +47,46 @@ def test_load_embedded_database() -> None:
     assert by_z[80]["standard_phase"] == "Liquid"
     assert by_z[92]["radioactivity"] == "Radioactive"
 
+    # Expanded STEM properties & Round 1/2 scientific bug fixes
+    assert by_z[26]["goldschmidt_class"] == "Siderophile"
+    assert by_z[14]["goldschmidt_class"] == "Lithophile"
+    assert by_z[29]["goldschmidt_class"] == "Chalcophile"
+    assert by_z[2]["goldschmidt_class"] == "Atmophile"
+    assert by_z[26]["nuclear_binding_energy"] == pytest.approx(8.790)
+    assert by_z[14]["band_gap"] == pytest.approx(1.12)
+    assert by_z[13]["oxide_character"] == "Amphoteric"
+    assert by_z[22]["galvanic_potential"] == pytest.approx(-0.05)
+    assert by_z[1]["nmr_gamma"] == pytest.approx(42.577)
+    assert by_z[7]["nmr_gamma"] == pytest.approx(-4.317)
+    assert by_z[29]["xray_k_edge"] == pytest.approx(8.979)
+    assert by_z[1]["neutron_b_coh"] == pytest.approx(-3.739)
+    assert by_z[30]["lattice_c_over_a"] == pytest.approx(1.856)
+    assert by_z[26]["allotropes"][0] == [0, "α-BCC"]
+    assert len(by_z[11]["emission_lines"]) == 5
+    assert by_z[20]["dietary_rda"] == pytest.approx(1000.0)
+    assert "dietary_ul" not in by_z[12]  # Mg has no total-food UL
+    assert by_z[11]["ocean_residence_time"] > 1e7
+    assert by_z[43]["medical_role"] == "Diagnostic Imaging"
+    assert by_z[9]["en_allred_rochow"] == pytest.approx(4.10)
+    assert by_z[29]["hydration_enthalpy"] == pytest.approx(-2100)
+    assert by_z[29]["temp_coeff_resistance"] == pytest.approx(3.93)
+    assert by_z[12]["abundance_mantle"] > 200000
+    assert by_z[26]["abundance_meteorite"] == pytest.approx(185000)
+
+    # Verified bug fixes
+    assert by_z[49]["abundance_sea"] == pytest.approx(1.0e-7)
+    assert "electron_affinity" not in by_z[2]
+    assert "magnetic_transition_temp" not in by_z[91]
+    assert by_z[49]["lattice_constant"] == pytest.approx(3.252)
+    assert by_z[6]["lattice_constant"] == pytest.approx(2.464)
+    assert by_z[6]["thermal_conductivity"] == pytest.approx(129.0)
+    assert by_z[46]["brinell_hardness"] == pytest.approx(373.0)
+    assert by_z[31]["youngs_modulus"] == pytest.approx(92.0)
+    assert by_z[75]["ox_max"] == 7
+    assert by_z[83]["toxicity_class"] == "Low"
+    assert by_z[24]["biological_role"] == "Beneficial"
+    assert len(properties) == 82
+
 
 def test_columnar_schema_and_metadata() -> None:
     payload = load_embedded_payload()

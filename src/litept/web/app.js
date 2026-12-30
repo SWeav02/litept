@@ -46,7 +46,11 @@
     covalent_radius: "Half the equilibrium distance between two covalently bonded identical atoms (single, double, or triple bond).",
     metallic_radius_group: "Half the interatomic distance between nearest-neighbor atoms in a pure metallic crystal.",
     vdw_radius_group: "Effective distance of closest non-bonded approach between two atoms governed by van der Waals forces.",
-    electronegativity: "Tendency of an atom to attract shared electrons in a chemical bond, selectable across major thermochemical and spectroscopic scales.",
+    electronegativity: "Tendency of an atom to attract shared electrons in a chemical bond, selectable across Pauling, Allen, Allred-Rochow, Mulliken (eV), and other scales.",
+    chemical_hardness: "Conceptual DFT reactivity indices derived from IE1 and EA (Pearson 1988; Parr 1999): absolute hardness η, global softness S, and electrophilicity index ω.",
+    oxide_character: "Acid-base character (Basic, Amphoteric, Acidic) of the element's primary or highest-oxidation-state oxide, with representative formula shown in metadata.",
+    hydration_enthalpy: "Standard aqueous hydration enthalpy ΔH°hyd (kJ/mol) of the reference common ion (Marcus 1991; Smith 1977).",
+    galvanic_potential: "Open-circuit corrosion potential (V vs. SCE) in flowing ambient seawater at 25 °C (ASTM G82 / MIL-STD-889D); opens the Galvanic Ladder & Compatibility Matrix in Explore.",
     ionization_energy: "Minimum energy (eV) required to remove the nth electron from an isolated gaseous atom or ion.",
     electron_affinity: "Energy released when an electron is added to a neutral gaseous atom to form a negative ion.",
     electronic_configuration: "Ground-state electron configuration formatted with noble-gas core notation, colored by orbital block (s, p, d, f).",
@@ -60,9 +64,13 @@
     dispersion_c6: "London dispersion van der Waals C6 coefficient (a.u.) describing long-range induced-dipole attraction: Gould–Bučko TDDFT or Standard.",
     gas_basicity_group: "Gas-phase protonation thermodynamics (kJ/mol): Proton Affinity (−ΔH°) or Gas Basicity (−ΔG° at 298 K).",
     phase_temp: "Standard phase-transition temperature (K) at 1 atm: Melting Point, Boiling Point, Critical Temperature, or Triple Point.",
-    phase_at_temp: "Physical state (Solid, Liquid, or Gas) at 1 atm for any user-selected temperature T (0–6000 K).",
+    phase_at_temp: "Physical state (Solid, Liquid, or Gas) at 1 atm for any user-selected temperature T (0–6000 K), including equilibrium solid allotrope labels.",
     cohesive_energy: "Energy required to disassemble a solid crystal into isolated neutral atoms at 0 K (eV/atom).",
-    elastic_modulus: "Mechanical stiffness of the elemental solid: Bulk (compression), Young's (tension), or Shear modulus (GPa).",
+    elastic_modulus: "Mechanical stiffness of the elemental solid: Bulk (compression), Young's (tension), or Shear modulus (GPa); opens Ashby Selection Maps in Explore.",
+    mech_performance: "Zero-byte derived engineering indices: Pugh ductility ratio (B/G > 1.75 ductile), Ashby stiffness indices (E/ρ, E½/ρ, E⅓/ρ), and acoustic impedance Z = ρ·v.",
+    thermal_transport: "Zero-byte derived thermal indices for condensed phases: thermal diffusivity α = κ/(ρ·cp), effusivity e, volumetric heat capacity ρ·cp, and distortion resistance κ/αL.",
+    temp_coeff_resistance: "Temperature coefficient of electrical resistance αR at 293 K (10⁻³ K⁻¹): positive for metals, negative for semiconductors and graphite.",
+    band_gap: "Electronic band gap Eg (eV) separating valence and conduction bands in elemental semiconductors and molecular insulators.",
     poissons_ratio: "Ratio of transverse contraction strain to longitudinal extension strain under uniaxial tension.",
     hardness: "Mechanical hardness of the elemental solid across Mohs (1–10), Vickers (MPa), and Brinell (MPa) indentation scales.",
     molar_volume: "Volume occupied by 1 mole of the elemental solid or liquid at STP (atomic weight / density, cm³/mol).",
@@ -70,41 +78,49 @@
     superconducting_tc: "Critical temperature (K) below which the element exhibits zero electrical resistance at ambient pressure.",
     density: "Mass per unit volume (g/cm³) of the element in its standard state near room temperature.",
     thermal_conductivity: "Ability of the material to conduct heat (W/(m·K)) at room temperature.",
-    electrical_transport: "Room-temperature electrical transport of the pure element: Conductivity (MS/m) or Resistivity (nΩ·m).",
+    electrical_transport: "Room-temperature electrical transport: Conductivity (MS/m), Resistivity (nΩ·m), Specific Conductivity (σ/ρ), and Wiedemann–Franz Lorenz number L.",
     heat_capacity: "Heat energy required to raise the temperature of the element by 1 K at constant pressure: Specific (J/(g·K)) or Molar (J/(mol·K)).",
     debye_temperature: "Characteristic temperature ΘD marking the highest phonon vibration frequency in a crystal; opens Debye Cv(T) in Explore.",
     enthalpy: "Standard molar enthalpies (kJ/mol): Heat of Fusion (melting), Heat of Vaporization (boiling), or monatomic Heat of Formation.",
     work_function: "Minimum energy (eV) needed to remove an electron from the Fermi level of a solid surface into vacuum.",
     thermal_expansion: "Fractional change in linear length per kelvin of temperature increase (10⁻⁶ K⁻¹).",
-    lattice_constant: "Conventional unit-cell edge length a (Å) of the ambient-pressure crystal structure.",
-    lattice_structure: "Bravais lattice / structure type (e.g., FCC, BCC, HCP, Diamond) at ambient conditions.",
-    space_group: "Hermann–Mauguin symmetry symbol and ITA number (1–230) of the ambient crystal structure, colored by parent Crystal System.",
+    lattice_constant: "Conventional unit-cell parameter a (Å) and axial ratio c/a for non-cubic structures; opens simulated Powder XRD in Explore.",
+    lattice_structure: "Bravais lattice / structure type (e.g., FCC, BCC, HCP, DHCP, Diamond) at ambient conditions; opens simulated Powder XRD in Explore.",
+    allotropic_transitions: "1 atm equilibrium solid-state allotropic polymorphs and transition temperatures (Massalski 1990; Young 1991).",
+    space_group: "Hermann–Mauguin symmetry symbol and ITA number (1–230) of the ambient crystal structure, colored by parent Crystal System; opens simulated Powder XRD in Explore.",
     crystal_system: "One of the 7 crystallographic symmetry families (Cubic, Hexagonal, Trigonal, Tetragonal, Orthorhombic, Monoclinic, Triclinic).",
     magnetic_ordering: "Bulk magnetic behavior at room temperature (~298 K): Ferromagnetic, Antiferromagnetic, Paramagnetic, or Diamagnetic.",
     magnetic_transition_temp: "Curie temperature (TC) for ferromagnets or Néel temperature (TN) for antiferromagnets (K).",
     magnetic_susceptibility: "Molar magnetic susceptibility χm (10⁻⁶ cm³/mol at 298 K): negative values indicate diamagnetism, positive values indicate paramagnetism.",
-    standard_molar_entropy: "Standard molar entropy S° at 298.15 K and 1 bar (J/(mol·K)), measuring thermal disorder in the element's reference state.",
+    standard_molar_entropy: "Standard molar entropy S° at 298.15 K and 1 bar (J/(mol·K)), per mole of atoms for reference elements.",
     fermi_energy: "Highest occupied electron energy level in a metal at 0 K (eV), governing electronic heat capacity and conductivity.",
     refractive_index: "Optical refractive index n = c/v (at 589 nm for gases at STP and standard optical wavelengths for transparent/semiconductor solids).",
-    xray_energy: "Characteristic X-ray emission photon energy (Kα1 or Lα1 in keV) used in XRD, XRF, and EDX spectroscopy.",
+    xray_energy: "Characteristic X-ray emission lines (Kα1, Kβ1, Lα1) and absorption edges (K, L3) in keV; opens X-ray Spectrum & Moseley's Law in Explore.",
+    atomic_emission: "Persistent optical/UV atomic emission lines from NIST ASD (strongest visible & primary analytical wavelengths, nm); opens Emission/Absorption Strip in Explore.",
+    nuclear_binding_energy: "AME2020 nuclear binding energy per nucleon B/A (MeV/nucleon) and derived N/Z ratio for dominant/longest-lived isotopes; opens Binding Curve in Explore.",
+    nmr_parameters: "Quantitative NMR constants (IUPAC / Pyykkö 2018): gyromagnetic ratio γ/2π (MHz/T), Larmor frequency at 11.74 T (500 MHz ¹H), receptivity Dc vs ¹³C, and quadrupole moment Q (fm²).",
     stable_isotopes: "Naturally occurring stable isotopes (NUBASE/IUPAC): view mass numbers, relative abundances (%), total count, or dominant isotope abundance (%).",
     longest_half_life_s: "Half-life of the longest-lived radioisotope for radioactive elements (NUBASE2020), spanning from sub-millisecond superheavy elements to billions of years.",
-    nmr_active: "Whether the element has naturally abundant spin-1/2 or quadrupolar nuclei suitable for NMR spectroscopy.",
-    neutron_cross_section: "Thermal neutron (2200 m/s) absorption cross-section in barns (10⁻²⁴ cm²).",
+    nmr_active: "Whether the element has naturally abundant spin-1/2 or quadrupolar nuclei suitable for NMR spectroscopy; opens NMR Frequency & Receptivity in Explore.",
+    neutron_cross_section: "Thermal neutron (2200 m/s) absorption cross-section σabs (b), coherent scattering length bc (fm), and coherent/incoherent scattering cross-sections (Sears 1992).",
     radioactivity: "Whether all known isotopes of the element are radioactive or at least one stable isotope exists.",
     alloy_compatibility: "Evaluates binary Hume–Rothery solid-solution rules and Miedema / regular-solution binary phase diagrams in the Explore tab.",
     miedema_molar_volume: "Molar volume (cm³/mol) parameterized for Miedema's semi-empirical alloy cohesion model.",
     miedema_electron_density: "Electron density at the Wigner–Seitz cell boundary (density units) used in Miedema alloy enthalpy calculations.",
-    abundance: "Elemental mass abundance across Earth's crust (mg/kg), oceans (mg/L), the human body (mg/kg), and the universe (mg/kg).",
+    abundance: "Elemental mass abundance (mg/kg) across Earth's crust, bulk silicate Earth, CI chondrite meteorites, oceans, the human body, and the universe.",
+    goldschmidt_class: "Goldschmidt geochemical partitioning class (Lithophile, Siderophile, Chalcophile, Atmophile) governing element distribution between core, mantle, crust, and atmosphere.",
+    ocean_residence_time: "Mean oceanic residence time (yr) and water-column vertical profile (Conservative, Nutrient-Type, Scavenged, Redox-Sensitive) in seawater (Bruland & Lohan 2003).",
     price_per_kg: "Approximate reference market price per kilogram of the pure element (USD/kg).",
     supply_risk: "British Geological Survey (BGS) supply-chain & geopolitical metrics: Risk Index (1–10), Top Producer/Reserve Share (%), and World Bank Political Stability (0–100).",
     recycling_rate: "Estimated end-of-life functional recycling rate (%) globally.",
     substitutability: "Qualitative BGS rating (Low, Medium, High) of how easily the element can be replaced by alternative materials in industrial applications.",
     is_monoisotopic: "Marks elements that occur naturally as a single stable isotope (e.g., Be, F, Na, Al, P, Mn, Co, Au).",
     pettifor_number: "Pettifor's 1D chemical scale (1–103) ordering elements by bonding similarity so binary compounds with the same crystal structure cluster together in structure maps.",
-    toxicity_class: "Qualitative elemental hazard rating (Low, Moderate, High, Severe, or Radiotoxic) based on NIOSH/GHS toxicological and radiological hazard profiles.",
+    toxicity_class: "Qualitative elemental/acute chemical hazard rating (Low, Moderate, High, Severe, or Radiotoxic) based on NIOSH/GHS toxicological and radiological hazard profiles.",
     exposure_limit_mg_m3: "Occupational 8-hour Time-Weighted Average (TWA) airborne exposure limit (mg/m³) from NIOSH REL / OSHA PEL; lower values indicate stricter limits and higher toxicity.",
-    biological_role: "Biological role of the element in human physiology: Bulk Essential, Trace Essential, Beneficial, Non-Essential, or Toxic (Emsley; Fraústo da Silva & Williams).",
+    dietary_intake: "Adult male (19–50 yr) Dietary Reference Intake (NASEM/IOM 1997–2019): RDA/AI (mg/day), total-food Tolerable Upper Limit (UL), and derived safety margin (UL/RDA).",
+    medical_use: "Clinical and nuclear-medicine uses (Diagnostic Imaging, Radiotherapy, Contrast Agent, Therapeutic Drug, Biomaterial / Implant) and key clinical isotopes or agents.",
+    biological_role: "Biological role of the element in human physiology: Bulk Essential, Trace Essential, Beneficial, Non-Essential, or Toxic (Emsley; Fraústo da Silva & Williams; EFSA).",
     atomic_weight: "IUPAC standard atomic weight (unified atomic mass units, u) weighted by natural terrestrial isotopic abundance.",
     standard_phase: "Physical state of the element (Solid, Liquid, or Gas) at standard temperature and pressure (298 K, 1 atm).",
     discovery_year: "Historical year of the element's discovery or first isolation.",
@@ -125,6 +141,33 @@
     alloy_compatibility: "alloy",
     miedema_molar_volume: "alloy",
     miedema_electron_density: "alloy",
+    space_group: "xrd",
+    crystal_system: "xrd",
+    lattice_constant: "xrd",
+    lattice_structure: "xrd",
+    xray_energy: "xray",
+    atomic_emission: "emission",
+    nmr_active: "nmr",
+    nmr_parameters: "nmr",
+    nuclear_binding_energy: "nuclear",
+    stable_isotopes: "nuclear",
+    longest_half_life_s: "nuclear",
+    radioactivity: "nuclear",
+    elastic_modulus: "ashby",
+    mech_performance: "ashby",
+    thermal_transport: "ashby",
+    thermal_conductivity: "ashby",
+    thermal_expansion: "ashby",
+    electrical_transport: "ashby",
+    poissons_ratio: "ashby",
+    galvanic_potential: "galvanic",
+    abundance: "abundance_profile",
+    goldschmidt_class: "abundance_profile",
+    ocean_residence_time: "abundance_profile",
+    dietary_intake: "dosage",
+    biological_role: "dosage",
+    exposure_limit_mg_m3: "dosage",
+    toxicity_class: "dosage",
   };
 
   const VALID_TABS = ["inspector", "plots", "table", "explore"];
@@ -226,6 +269,18 @@
     // Plots & Explore sub-states
     plotMode: ["bar", "scatter", "trend", "hist", "box"].includes(INIT.plotMode) ? INIT.plotMode : "bar",
     ptSubMode: "pt",
+    xrdAnode: "Cu",
+    xrdFwhm: 0.35,
+    xrayMode: "spectrum",
+    xrayLogX: false,
+    emMode: "emission",
+    emRange: "vis",
+    nmrFieldT: 11.7433,
+    nucMode: "binding",
+    ashbyPreset: "stiffness",
+    ashbyWfScope: "metals",
+    galvMode: "series",
+    abundMode: "abs",
     scatterY: PROP_BY_KEY[INIT.scatterY] ? INIT.scatterY : "phase_temp",
     scatterLogX: Boolean(INIT.scatterLogX),
     scatterLogY: Boolean(INIT.scatterLogY),
@@ -732,9 +787,13 @@
     return prop.params[0].options.find((o) => o.value === v) || null;
   }
 
-  function propUnit(prop) {
+  function propBaseUnit(prop) {
     const vOpt = activeVariantOpt(prop);
-    const u = (vOpt && vOpt.unit !== undefined) ? vOpt.unit : (prop?.unit || "");
+    return (vOpt && vOpt.unit !== undefined) ? vOpt.unit : (prop?.unit || "");
+  }
+
+  function propUnit(prop) {
+    const u = propBaseUnit(prop);
     if (!u) return "";
     if (u === "K") return tempUnitLabel();
     if (u === "GPa") return state.pressUnit;
@@ -1059,12 +1118,20 @@
       if (v === "stable_isotopes_list") return elem.stable_isotopes_count;
       if (v === "stable_isotopes_abundances") return elem.dominant_isotope_abundance;
     }
+    if (prop.key === "allotropic_transitions" && getPropParams(prop).view === "allotrope_sequence") {
+      return Array.isArray(elem.allotropes) ? elem.allotropes.length : null;
+    }
+    if (prop.key === "ocean_residence_time" && getPropParams(prop).view === "ocean_profile") {
+      return elem.ocean_residence_time;
+    }
     return undefined;
   }
 
   function isOxAllMode(prop) {
     if (prop.key === "oxidation_state_metric" && getPropParams(prop).metric === "common_oxidation_states") return true;
     if (prop.key === "std_reduction_potential" && getPropParams(prop).view === "redox_couple") return true;
+    if (prop.key === "allotropic_transitions" && getPropParams(prop).view === "allotrope_sequence") return true;
+    if (prop.key === "ocean_residence_time" && getPropParams(prop).view === "ocean_profile") return true;
     if (prop.key === "stable_isotopes") {
       const v = getPropParams(prop).view;
       return v === "stable_isotopes_list" || v === "stable_isotopes_abundances";
@@ -1073,7 +1140,8 @@
   }
 
   function isNmrIsoMode(prop) {
-    return prop.key === "nmr_active" && getPropParams(prop).view === "nmr_isotope";
+    return (prop.key === "nmr_active" && getPropParams(prop).view === "nmr_isotope")
+      || (prop.key === "medical_use" && getPropParams(prop).view === "medical_agent");
   }
 
   function isSignedOxMode(prop) {
@@ -1115,6 +1183,9 @@
     if (prop.key === "toxicity_class") return { Low: "#10B981", Moderate: "#F59E0B", High: "#EA580C", Severe: "#DC2626", Radiotoxic: "#9333EA" };
     if (prop.key === "biological_role") return { "Bulk Essential": "#2563EB", "Trace Essential": "#0D9488", Beneficial: "#65A30D", "Non-Essential": "#64748B", Toxic: "#DC2626" };
     if (prop.key === "alloy_compatibility") return { Miedema: "#2563EB", "Hume-Rothery": "#0D9488" };
+    if (prop.key === "oxide_character") return { Basic: "#2563EB", Amphoteric: "#D97706", Acidic: "#DC2626" };
+    if (prop.key === "goldschmidt_class") return { Lithophile: "#16A34A", Siderophile: "#2563EB", Chalcophile: "#D97706", Atmophile: "#0891B2" };
+    if (prop.key === "medical_use") return { "Diagnostic Imaging": "#2563EB", Radiotherapy: "#DC2626", "Contrast Agent": "#7C3AED", "Therapeutic Drug": "#0D9488", "Biomaterial / Implant": "#D97706" };
     if (prop.type === "space_group" || prop.key === "crystal_system") return CRYSTAL_SYSTEM_COLORS;
     if (prop.type === "econf" || prop.key === "block") return BLOCK_COLORS;
     const cats = [...new Set(ELEMENTS.map((e) => e[prop.key]).filter((v) => v != null && v !== "").map(String))].sort();
@@ -1214,9 +1285,111 @@
     return out;
   }
 
+  function computeDerivedValue(elem, vkey) {
+    const isCond = elem.standard_phase !== "Gas" && elem.density > 0.05;
+    switch (vkey) {
+      case "en_mulliken": {
+        if (elem.ie_1 == null) return null;
+        return Number(((elem.ie_1 + (elem.electron_affinity ?? 0)) / 2).toFixed(3));
+      }
+      case "chemical_hardness": {
+        if (elem.ie_1 == null) return null;
+        return Number(((elem.ie_1 - (elem.electron_affinity ?? 0)) / 2).toFixed(3));
+      }
+      case "chemical_softness": {
+        if (elem.ie_1 == null) return null;
+        const eta = (elem.ie_1 - (elem.electron_affinity ?? 0)) / 2;
+        return eta > 0 ? Number((1 / (2 * eta)).toFixed(4)) : null;
+      }
+      case "electrophilicity": {
+        if (elem.ie_1 == null) return null;
+        const ea = elem.electron_affinity ?? 0;
+        const eta = (elem.ie_1 - ea) / 2;
+        const chi = (elem.ie_1 + ea) / 2;
+        return eta > 0 ? Number(((chi * chi) / (2 * eta)).toFixed(3)) : null;
+      }
+      case "thermal_diffusivity":
+        return (isCond && elem.thermal_conductivity > 0 && elem.specific_heat_capacity > 0)
+          ? Number((elem.thermal_conductivity / (elem.density * elem.specific_heat_capacity)).toFixed(3)) : null;
+      case "thermal_effusivity":
+        return (isCond && elem.thermal_conductivity > 0 && elem.specific_heat_capacity > 0)
+          ? Number(Math.sqrt(elem.thermal_conductivity * elem.density * elem.specific_heat_capacity).toFixed(2)) : null;
+      case "volumetric_heat_capacity":
+        return (isCond && elem.specific_heat_capacity > 0)
+          ? Number((elem.density * elem.specific_heat_capacity).toFixed(3)) : null;
+      case "thermal_distortion_index":
+        return (elem.thermal_conductivity > 0 && elem.thermal_expansion > 0)
+          ? Number((elem.thermal_conductivity / elem.thermal_expansion).toFixed(2)) : null;
+      case "pugh_ratio":
+        return (elem.bulk_modulus > 0 && elem.shear_modulus > 0)
+          ? Number((elem.bulk_modulus / elem.shear_modulus).toFixed(3)) : null;
+      case "specific_stiffness":
+        return (isCond && elem.youngs_modulus > 0)
+          ? Number((elem.youngs_modulus / elem.density).toFixed(2)) : null;
+      case "beam_stiffness_index":
+        return (isCond && elem.youngs_modulus > 0)
+          ? Number((Math.sqrt(elem.youngs_modulus) / elem.density).toFixed(3)) : null;
+      case "plate_stiffness_index":
+        return (isCond && elem.youngs_modulus > 0)
+          ? Number((Math.cbrt(elem.youngs_modulus) / elem.density).toFixed(3)) : null;
+      case "acoustic_impedance":
+        return (isCond && elem.speed_of_sound > 0)
+          ? Number(((elem.density * elem.speed_of_sound) / 1000).toFixed(2)) : null;
+      case "specific_conductivity":
+        return (isCond && elem.electrical_conductivity > 0)
+          ? Number((elem.electrical_conductivity / elem.density).toFixed(2)) : null;
+      case "lorenz_number":
+        return (elem.electrical_conductivity >= 0.5 && elem.thermal_conductivity > 0)
+          ? Number((elem.thermal_conductivity / (elem.electrical_conductivity * 3.0)).toFixed(3)) : null;
+      case "neutron_xs_coh":
+        return elem.neutron_b_coh != null
+          ? Number(((4 * Math.PI * elem.neutron_b_coh * elem.neutron_b_coh) / 100).toFixed(3)) : null;
+      case "nmr_larmor":
+        return elem.nmr_gamma != null
+          ? Number((Math.abs(elem.nmr_gamma) * 11.7433).toFixed(2)) : null;
+      case "emission_vis_nm": {
+        if (!Array.isArray(elem.emission_lines)) return null;
+        let best = null;
+        for (const code of elem.emission_lines) {
+          const nm = Math.floor(code / 10) / 10;
+          const rel = code % 10;
+          if (nm >= 380 && nm <= 780 && (!best || rel > best.rel)) best = { nm, rel };
+        }
+        return best ? best.nm : null;
+      }
+      case "emission_persistent_nm": {
+        if (!Array.isArray(elem.emission_lines)) return null;
+        let best = null;
+        for (const code of elem.emission_lines) {
+          const nm = Math.floor(code / 10) / 10;
+          const rel = code % 10;
+          if (!best || rel > best.rel) best = { nm, rel };
+        }
+        return best ? best.nm : null;
+      }
+      case "neutron_proton_ratio": {
+        const A = parseInt(elem.dominant_isotope, 10) || Math.round(elem.atomic_weight);
+        return (A > 0 && elem.z > 0) ? Number(((A - elem.z) / elem.z).toFixed(3)) : null;
+      }
+      case "dietary_safety_margin":
+        return (elem.dietary_ul != null && elem.dietary_rda > 0)
+          ? Number((elem.dietary_ul / elem.dietary_rda).toFixed(2)) : null;
+      case "allotrope_count":
+        return Array.isArray(elem.allotropes) ? elem.allotropes.length : (elem.standard_phase === "Solid" ? 1 : null);
+      case "allotrope_sequence": {
+        if (!Array.isArray(elem.allotropes) || !elem.allotropes.length) return null;
+        const u = tempUnitLabel();
+        return elem.allotropes.map(([t, lbl], i) => (i === 0 ? lbl : `→${Math.round(tempFromK(t))}${u} ${lbl}`)).join(" ");
+      }
+      default:
+        return undefined;
+    }
+  }
+
   function resolveRawValue(elem, prop) {
     if (!prop.params || !prop.params.length) {
       if (prop.key === "std_reduction_potential") return { value: elem[prop.key], meta: elem.redox_couple || "" };
+      if (prop.key === "hydration_enthalpy") return { value: elem[prop.key], meta: elem.hydration_ion || "" };
       if (prop.key === "nmr_active") return { value: elem[prop.key], meta: elem.nmr_isotope || "" };
       if (prop.key === "dominant_isotope_abundance") return { value: elem[prop.key], meta: elem.dominant_isotope || "" };
       return { value: elem[prop.key], meta: "" };
@@ -1224,10 +1397,16 @@
     const pvals = getPropParams(prop);
     if (prop.param_kind === "variant") {
       const vkey = pvals[prop.params[0].id];
-      const meta = vkey === "dominant_isotope_abundance"
-        ? (elem.dominant_isotope || "")
-        : (vkey === "std_reduction_potential" ? (elem.redox_couple || "") : (vkey === "nmr_active" ? (elem.nmr_isotope || "") : ""));
-      return { value: elem[vkey], meta };
+      const rawVal = elem[vkey] !== undefined ? elem[vkey] : computeDerivedValue(elem, vkey);
+      let meta = "";
+      if (vkey === "dominant_isotope_abundance") meta = elem.dominant_isotope || "";
+      else if (vkey === "std_reduction_potential") meta = elem.redox_couple || "";
+      else if (vkey === "nmr_active" || prop.key === "nmr_parameters") meta = elem.nmr_isotope || "";
+      else if (prop.key === "oxide_character") meta = elem.oxide_formula || "";
+      else if (prop.key === "atomic_emission") meta = elem.flame_color || "";
+      else if (vkey === "ocean_residence_time") meta = elem.ocean_profile || "";
+      else if (vkey === "medical_role") meta = elem.medical_agent || "";
+      return { value: rawVal === undefined ? null : rawVal, meta };
     }
     if (prop.param_kind === "temperature") {
       const T = Number(pvals.temp_k ?? 298);
@@ -1235,7 +1414,14 @@
       const tm = elem.melting_point, tb = elem.boiling_point;
       if (tb != null && T >= tb) return { value: "Gas", meta: tLbl };
       if (tm != null && T >= tm) return { value: "Liquid", meta: tLbl };
-      if (tm != null || tb != null) return { value: "Solid", meta: tLbl };
+      if (tm != null || tb != null) {
+        if (Array.isArray(elem.allotropes) && elem.allotropes.length) {
+          let ph = elem.allotropes[0][1];
+          for (const [t0, lbl] of elem.allotropes) { if (T >= t0) ph = lbl; }
+          return { value: "Solid", meta: `${ph} · ${tLbl}` };
+        }
+        return { value: "Solid", meta: tLbl };
+      }
       return { value: null, meta: "" };
     }
     if (prop.param_kind === "ionic") {
@@ -1295,7 +1481,7 @@
     if (prop.type === "econf" && res.value && getPropParams(prop).view !== "electron_shells_str") {
       return { value: fmtEconf(res.value, false), meta: res.meta };
     }
-    const u = propUnit(prop);
+    const u = propBaseUnit(prop);
     if (u && res.value != null && !Number.isNaN(Number(res.value))) {
       const conv = convertUnitValue(res.value, u);
       if (conv !== res.value) return { value: conv, meta: res.meta };
@@ -1335,7 +1521,9 @@
     const vals = pool
       .map((e) => (oxAll ? textVariantColorVal(e, prop) : resolveValue(e, prop).value))
       .filter((v) => v != null && typeof v === "number" && Number.isFinite(v));
-    let [vmin, vmax] = computeBounds(vals, state.logScale, Boolean(prop.signed) && (state.colormap === "bwr" || state.colormap === "coolwarm"));
+    const vOpt = activeVariantOpt(prop);
+    const isSigned = vOpt && vOpt.signed !== undefined ? Boolean(vOpt.signed) : Boolean(prop.signed);
+    let [vmin, vmax] = computeBounds(vals, state.logScale, isSigned && (state.colormap === "bwr" || state.colormap === "coolwarm"));
     if (vmin != null && vmax != null) {
       autoColorMeta = { vmin, vmax, step: computeSmartStep(vmin, vmax) };
     }
@@ -1800,6 +1988,13 @@
       sel.addEventListener("change", () => {
         if (!state.propParams[prop.key]) state.propParams[prop.key] = {};
         state.propParams[prop.key][pdef.id] = sel.value;
+        if (prop.param_kind === "variant") {
+          const opt = pdef.options.find((o) => o.value === sel.value);
+          if (opt?.signed) state.logScale = false;
+          else if (opt && opt.default_log !== undefined) state.logScale = Boolean(opt.default_log);
+          if ($("log-chk")) $("log-chk").checked = state.logScale;
+          state.colorMin = state.colorMax = "";
+        }
         renderAll();
         persistSettings();
       });
@@ -1977,7 +2172,7 @@
       if (!isNum) {
         ballEl.className = "tile-ball hidden";
         const nmrIso = isNmrIsoMode(prop);
-        const bg = catColors[isSG ? e.crystal_system : (isEconf ? e.block : (nmrIso ? e.nmr_active : String(raw)))] || "#64748B";
+        const bg = catColors[isSG ? e.crystal_system : (isEconf ? e.block : (nmrIso ? (prop.key === "medical_use" ? e.medical_role : e.nmr_active) : String(raw)))] || "#64748B";
         tile.style.background = bg;
         tile.style.color = contrastText(bg);
         tile.dataset.norm = "";
@@ -2045,7 +2240,8 @@
     // Legend
     const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${availCount} with data)`;
     const u = propUnit(prop);
-    const isConvertibleUnit = ["K", "GPa", "eV", "eV/atom", "kJ/mol", "pm", "Å"].includes(prop.unit || "");
+    const bu = propBaseUnit(prop);
+    const isConvertibleUnit = ["K", "GPa", "eV", "eV/atom", "kJ/mol", "pm", "Å"].includes(bu);
     const unitTagHtml = u
       ? (isConvertibleUnit
           ? ` <button type="button" class="legend-unit-pill" id="legend-unit-btn" title="Click to switch unit">${esc(u)}</button>`
@@ -2063,6 +2259,15 @@
       debye: "Debye Cv(T)",
       ie: "IE Shell-Jump",
       alloy: "Alloy / Phase",
+      xrd: "Powder XRD",
+      xray: "X-ray Spectrum",
+      emission: "Emission Spectrum",
+      nmr: "NMR Reference",
+      nuclear: "Nuclear / Isotopes",
+      ashby: "Ashby Map",
+      galvanic: "Galvanic Matrix",
+      abundance_profile: "Reservoir Profile",
+      dosage: "Dosage Window",
     };
     const exploreKind = PROP_TO_EXPLORE[prop.key];
     const explorePill = exploreKind
@@ -2897,9 +3102,18 @@
           <strong>${esc(prop.short)}</strong> has no specialized model view.<br/>
           Select a supported property in the top bar (or jump directly):
           <div style="margin-top:8px;display:flex;gap:5px;justify-content:center;flex-wrap:wrap">
-            <button type="button" class="chip" data-jump="alloy_compatibility">Alloy / Binary Phase</button>
+            <button type="button" class="chip" data-jump="space_group">Powder XRD</button>
+            <button type="button" class="chip" data-jump="atomic_emission">Emission Spectrum</button>
+            <button type="button" class="chip" data-jump="nmr_parameters">NMR Reference</button>
+            <button type="button" class="chip" data-jump="xray_energy">X-ray / Moseley</button>
+            <button type="button" class="chip" data-jump="nuclear_binding_energy">Nuclear B/A</button>
+            <button type="button" class="chip" data-jump="mech_performance">Ashby Maps</button>
+            <button type="button" class="chip" data-jump="galvanic_potential">Galvanic Matrix</button>
+            <button type="button" class="chip" data-jump="abundance">Reservoir Profile</button>
+            <button type="button" class="chip" data-jump="dietary_intake">Dosage Window</button>
+            <button type="button" class="chip" data-jump="alloy_compatibility">Alloy / Phase</button>
             <button type="button" class="chip" data-jump="pourbaix_diagram">Pourbaix (E–pH)</button>
-            <button type="button" class="chip" data-jump="phase_temp">P–T Phase / Vapor P</button>
+            <button type="button" class="chip" data-jump="phase_temp">P–T / Vapor P</button>
             <button type="button" class="chip" data-jump="debye_temperature">Debye Cv(T)</button>
             <button type="button" class="chip" data-jump="ionization_energy">IE Shell-Jump</button>
           </div>
@@ -2914,8 +3128,10 @@
     }
 
     const selElems = state.selectedZs.length ? state.selectedZs.map((z) => BY_Z[z]) : [BY_Z[state.inspectedZ] || BY_Z[26]];
+    const selSet = new Set(state.selectedZs);
     let title = prop.short;
     let renderSvg = null;
+    let isHtmlOnly = false;
 
     if (etype === "pt" || etype === "vapor") {
       const mode = etype === "vapor" ? "vapor" : state.ptSubMode;
@@ -2942,9 +3158,123 @@
       tb.innerHTML = `<span class="card-title">Ionization Energies (1st–6th)</span><div class="spacer"></div>`;
       title = "Successive Ionization Energies (1st–6th)";
       renderSvg = (w, h) => D.renderIESteps(selElems, w, h);
+    } else if (etype === "xrd") {
+      tb.innerHTML = `
+        <span class="param-label">Anode</span>
+        <select class="select param-select xrd-anode">
+          ${[["Cu", "Cu Kα1"], ["Mo", "Mo Kα1"], ["Co", "Co Kα1"], ["Cr", "Cr Kα1"], ["Fe", "Fe Kα1"]].map(([k, l]) => `<option value="${k}"${state.xrdAnode === k ? " selected" : ""}>${l}</option>`).join("")}
+        </select>
+        <span class="param-label">FWHM</span>
+        <input type="range" class="temp-slider xrd-fwhm" style="width:76px" min="0.15" max="1.2" step="0.05" value="${state.xrdFwhm}" />
+        <div class="spacer"></div>
+      `;
+      tb.querySelector(".xrd-anode").addEventListener("change", (ev) => { state.xrdAnode = ev.target.value; renderAllPanes(); });
+      tb.querySelector(".xrd-fwhm").addEventListener("input", (ev) => { state.xrdFwhm = Number(ev.target.value); renderAllPanes(); });
+      title = `Powder XRD (${state.xrdAnode} Kα1)`;
+      renderSvg = (w, h) => D.renderPowderXRD(selElems, { anode: state.xrdAnode, fwhm: state.xrdFwhm }, w, h);
+    } else if (etype === "xray") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.xrayMode === "spectrum" ? " active" : ""}" data-xm="spectrum">Spectrum</button>
+          <button type="button" class="seg-btn${state.xrayMode === "moseley" ? " active" : ""}" data-xm="moseley">Moseley's Law</button>
+        </div>
+        ${state.xrayMode === "spectrum" ? `<label class="chk-label"><input type="checkbox" class="xray-log"${state.xrayLogX ? " checked" : ""}/>LogE</label>` : ""}
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-xm]").forEach((b) => b.addEventListener("click", () => { state.xrayMode = b.dataset.xm; renderAllPanes(); }));
+      tb.querySelector(".xray-log")?.addEventListener("change", (ev) => { state.xrayLogX = ev.target.checked; renderAllPanes(); });
+      title = state.xrayMode === "moseley" ? "X-ray Moseley's Law" : "Characteristic X-ray Spectrum";
+      renderSvg = (w, h) => D.renderXraySpectrum(selElems, ELEMENTS, selSet, { mode: state.xrayMode, logX: state.xrayLogX }, w, h);
+    } else if (etype === "emission") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.emMode === "emission" ? " active" : ""}" data-em="emission">Emission</button>
+          <button type="button" class="seg-btn${state.emMode === "absorption" ? " active" : ""}" data-em="absorption">Absorption</button>
+        </div>
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.emRange === "vis" ? " active" : ""}" data-er="vis">Visible</button>
+          <button type="button" class="seg-btn${state.emRange === "uvvis" ? " active" : ""}" data-er="uvvis">UV–Vis</button>
+        </div>
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-em]").forEach((b) => b.addEventListener("click", () => { state.emMode = b.dataset.em; renderAllPanes(); }));
+      tb.querySelectorAll("[data-er]").forEach((b) => b.addEventListener("click", () => { state.emRange = b.dataset.er; renderAllPanes(); }));
+      title = `Atomic ${state.emMode === "absorption" ? "Absorption" : "Emission"} Spectrum`;
+      renderSvg = (w, h) => D.renderEmissionSpectrum(selElems, { mode: state.emMode, range: state.emRange }, w, h);
+    } else if (etype === "nmr") {
+      tb.innerHTML = `
+        <span class="param-label">B₀</span>
+        <select class="select param-select nmr-b0">
+          ${[[7.046, "7.05 T (300 MHz)"], [9.395, "9.40 T (400 MHz)"], [11.7433, "11.74 T (500 MHz)"], [14.092, "14.09 T (600 MHz)"], [18.79, "18.79 T (800 MHz)"]].map(([v, l]) => `<option value="${v}"${Math.abs(state.nmrFieldT - v) < 0.05 ? " selected" : ""}>${l}</option>`).join("")}
+        </select>
+        <div class="spacer"></div>
+      `;
+      tb.querySelector(".nmr-b0").addEventListener("change", (ev) => { state.nmrFieldT = Number(ev.target.value); renderAllPanes(); });
+      title = "NMR Frequency & Receptivity";
+      renderSvg = (w, h) => D.renderNMRReference(selElems, ELEMENTS, { fieldT: state.nmrFieldT }, w, h);
+    } else if (etype === "nuclear") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.nucMode === "binding" ? " active" : ""}" data-nm="binding">Binding Energy</button>
+          <button type="button" class="seg-btn${state.nucMode === "isotopes" ? " active" : ""}" data-nm="isotopes">Isotopes</button>
+        </div>
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-nm]").forEach((b) => b.addEventListener("click", () => { state.nucMode = b.dataset.nm; renderAllPanes(); }));
+      title = state.nucMode === "isotopes" ? "Natural Isotope Mass Spectrum" : "Nuclear Binding Energy Curve";
+      renderSvg = (w, h) => D.renderNuclearView(selElems, ELEMENTS, selSet, { mode: state.nucMode }, w, h);
+    } else if (etype === "ashby") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.ashbyPreset === "stiffness" ? " active" : ""}" data-ap="stiffness">E vs ρ</button>
+          <button type="button" class="seg-btn${state.ashbyPreset === "wf" ? " active" : ""}" data-ap="wf">WF Law</button>
+          <button type="button" class="seg-btn${state.ashbyPreset === "pugh" ? " active" : ""}" data-ap="pugh">Pugh B/G</button>
+          <button type="button" class="seg-btn${state.ashbyPreset === "thermal" ? " active" : ""}" data-ap="thermal">κ vs αL</button>
+        </div>
+        ${state.ashbyPreset === "wf" ? `<select class="select param-select ash-wf"><option value="metals"${state.ashbyWfScope === "metals" ? " selected" : ""}>Metals</option><option value="all"${state.ashbyWfScope === "all" ? " selected" : ""}>All</option></select>` : ""}
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-ap]").forEach((b) => b.addEventListener("click", () => { state.ashbyPreset = b.dataset.ap; renderAllPanes(); }));
+      tb.querySelector(".ash-wf")?.addEventListener("change", (ev) => { state.ashbyWfScope = ev.target.value; renderAllPanes(); });
+      title = "Ashby Material Selection Map";
+      renderSvg = (w, h) => D.renderAshbyMap(ELEMENTS, selSet, { preset: state.ashbyPreset, wfScope: state.ashbyWfScope, getColor: (e) => SERIES_COLOR[e.category] || "#3B82F6" }, w, h);
+    } else if (etype === "galvanic") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.galvMode === "series" ? " active" : ""}" data-gm="series">Galvanic Ladder</button>
+          <button type="button" class="seg-btn${state.galvMode === "matrix" ? " active" : ""}" data-gm="matrix">Matrix</button>
+        </div>
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-gm]").forEach((b) => b.addEventListener("click", () => { state.galvMode = b.dataset.gm; renderAllPanes(); }));
+      title = "Seawater Galvanic Compatibility";
+      if (state.galvMode === "matrix") {
+        isHtmlOnly = true;
+        const scroll = document.createElement("div");
+        scroll.className = "table-scroll";
+        scroll.innerHTML = D.renderGalvanicMatrix(selElems, ELEMENTS, selSet, { mode: "matrix" });
+        body.appendChild(scroll);
+      } else {
+        renderSvg = (w, h) => D.renderGalvanicMatrix(selElems, ELEMENTS, selSet, { mode: "series" }, w, h);
+      }
+    } else if (etype === "abundance_profile") {
+      tb.innerHTML = `
+        <div class="segmented small">
+          <button type="button" class="seg-btn${state.abundMode === "abs" ? " active" : ""}" data-ab="abs">Absolute</button>
+          <button type="button" class="seg-btn${state.abundMode === "ci" ? " active" : ""}" data-ab="ci">CI-Normalized</button>
+        </div>
+        <div class="spacer"></div>
+      `;
+      tb.querySelectorAll("[data-ab]").forEach((b) => b.addEventListener("click", () => { state.abundMode = b.dataset.ab; renderAllPanes(); }));
+      title = state.abundMode === "ci" ? "CI-Normalized Geochemical Spidergram" : "Reservoir Abundance Profile";
+      renderSvg = (w, h) => D.renderAbundanceProfile(selElems, { mode: state.abundMode }, w, h);
+    } else if (etype === "dosage") {
+      tb.innerHTML = `<span class="card-title">Essentiality &amp; Occupational Dosage Window</span><div class="spacer"></div>`;
+      title = "Dosage & Safety Window";
+      renderSvg = (w, h) => D.renderDosageWindow(selElems, ELEMENTS, w, h);
     }
 
-    if (renderSvg) {
+    if (renderSvg && !isHtmlOnly) {
       mountDiagramCanvas(tb, body, {
         renderSvg,
         title: `Export Diagram: ${title}`,
@@ -3083,6 +3413,15 @@
       else if (etype === "pt" || etype === "vapor") { ids.add("crc"); contextTags.push("P–T / Vapor Pressure"); }
       else if (etype === "ie") { ids.add("nist_asd"); contextTags.push("IE Shell-Jump"); }
       else if (etype === "alloy") { ids.add("hume_rothery"); ids.add("miedema"); contextTags.push("Alloy / Binary Model"); }
+      else if (etype === "xrd") { ids.add("icsd_mp"); ids.add("kittel"); ids.add("massalski"); contextTags.push("Powder XRD Simulator"); }
+      else if (etype === "xray") { ids.add("nist_xray_neutron"); contextTags.push("X-ray Spectrum / Moseley"); }
+      else if (etype === "emission") { ids.add("nist_asd"); contextTags.push("Atomic Emission Spectrum"); }
+      else if (etype === "nmr") { ids.add("harris_nmr"); ids.add("nubase"); contextTags.push("NMR Frequency & Receptivity"); }
+      else if (etype === "nuclear") { ids.add("ame2020"); ids.add("nubase"); contextTags.push("Nuclear Binding / Isotopes"); }
+      else if (etype === "ashby") { ids.add("ashby_pugh"); ids.add("crc"); contextTags.push("Ashby Selection Map"); }
+      else if (etype === "galvanic") { ids.add("astm_galvanic"); ids.add("pourbaix"); contextTags.push("Galvanic Matrix"); }
+      else if (etype === "abundance_profile") { ids.add("lodders"); ids.add("mcdonough_rudnick"); ids.add("bruland_lohan"); contextTags.push("Reservoir Abundance Profile"); }
+      else if (etype === "dosage") { ids.add("nasem_dri"); ids.add("niosh"); contextTags.push("Dosage & Safety Window"); }
     }
 
     return {
