@@ -10,38 +10,51 @@
 </head>
 <body>
   <div id="app" class="app-shell">
-    <!-- 1. Dockable Main Workspace (Full-Bleed Periodic Table + Draggable Splitter + Split Visualizer Panes) -->
-    <div id="workspace" class="workspace dock-bottom">
-      <main class="card ptable-card" id="ptable-pane">
-        <div id="ptable-grid" class="ptable-grid">
-          <!-- Property, Params, Visual & Export centered directly over the colorbar (cols 2..14, Row 1) -->
-          <div class="ptable-inline-controls">
-            <div class="ctrl-group prop-wrap">
-              <select id="prop-select" class="select small prop-select" aria-label="Property"></select>
-              <span id="prop-info-badge" class="prop-info-badge" tabindex="0" aria-label="Property explanation">?
-                <span id="prop-info-tip" class="prop-info-tip"></span>
-              </span>
-            </div>
+    <!-- 1. Full-Width Application Toolbar (decoupled from periodic table scaling & sidebars) -->
+    <header class="card top-bar">
+      <div class="top-bar-left">
+        <div class="ctrl-group prop-wrap">
+          <select id="prop-select" class="select small prop-select" aria-label="Property"></select>
+          <span id="prop-info-badge" class="prop-info-badge" tabindex="0" aria-label="Property explanation">?
+            <span id="prop-info-tip" class="prop-info-tip"></span>
+          </span>
+        </div>
 
-            <div id="param-controls" class="param-controls hidden"></div>
+        <div class="omnibox-wrap">
+          <svg class="omni-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8 14.2 14.2" stroke-linecap="round"/></svg>
+          <input id="search-input" class="input small omnibox-input" type="text" placeholder="Search elements, properties, groups, series..." autocomplete="off" title="Search elements, properties, periods/rows, groups, blocks, or series (Ctrl+K or /)" />
+          <kbd class="omni-kbd" aria-hidden="true">/</kbd>
+        </div>
 
-            <div class="popover-anchor">
-              <button type="button" id="visual-btn" class="btn small" title="Display, colormap, scaling & theme settings">
-                <span class="gear-icon">⚙</span>
-                <span>Visual</span>
-                <span id="visual-summary" class="visual-summary">viridis</span>
-              </button>
+        <div class="linked-group" title="Filter and manage element selection">
+          <div class="filter-group">
+            <button type="button" id="filters-btn" class="btn small flt-val-btn" title="Filter by Period, Group, Block, Series, or Value">Filter ▾</button>
+          </div>
+          <button type="button" id="select-all-btn" class="btn small" title="Select all elements with available data for the active property">All</button>
+          <button type="button" id="invert-btn" class="btn small" title="Invert current element selection">Invert</button>
+          <button type="button" id="clear-btn" class="btn small clear-chip" title="Clear selection and filters (Esc)">Clear</button>
+        </div>
+      </div>
 
-              <div id="visual-popover" class="visual-popover hidden" role="dialog" aria-label="Visual Settings">
-                <div class="pop-row" id="viz-mode-wrap">
-                  <span class="pop-label">Display</span>
-                  <div class="ctrl-group" style="gap:12px">
-                    <label class="chk-label"><input type="checkbox" id="use-color-chk" checked /><span>Colormap</span></label>
-                    <label class="chk-label"><input type="checkbox" id="use-size-chk" /><span>Size</span></label>
-                  </div>
-                </div>
+      <div class="top-bar-right">
+        <div class="linked-group linked-utility">
+          <button type="button" id="quick-viz-btn" class="btn small" title="Cycle display: Heatmap / Balls / Both">■ Heatmap</button>
+          <button type="button" id="quick-theme-btn" class="btn small icon-only-btn" title="Switch Light / Dark theme" aria-label="Switch Light or Dark theme">◐</button>
+          <div class="popover-anchor">
+            <button type="button" id="visual-btn" class="btn small" title="Display, units, theme &amp; keyboard shortcuts">
+              <span class="gear-icon">⚙</span>
+              <span>Settings</span>
+            </button>
 
-                <div class="pop-row" id="size-shape-wrap">
+            <div id="visual-popover" class="visual-popover hidden" role="dialog" aria-label="Settings">
+              <div class="segmented small settings-tabs" id="settings-tab-group">
+                <button type="button" class="seg-btn active" data-stab="display">Display</button>
+                <button type="button" class="seg-btn" data-stab="units">Units</button>
+                <button type="button" class="seg-btn" data-stab="shortcuts">Shortcuts</button>
+              </div>
+
+              <div class="settings-tab-pane" data-stpane="display">
+                <div class="pop-row" id="size-shape-wrap" title="Shape used in Balls or Both (Color + Size) display modes">
                   <label class="pop-label" for="size-shape-select">Size Shape</label>
                   <select id="size-shape-select" class="select pop-select">
                     <option value="sphere">Sphere (3D)</option>
@@ -52,7 +65,7 @@
                   </select>
                 </div>
 
-                <div class="pop-row" id="cmap-wrap">
+                <div class="pop-row" id="cmap-wrap" title="Color scale used for numeric properties in Heatmap or Both modes">
                   <label class="pop-label" for="cmap-select">Colormap</label>
                   <div class="ctrl-group">
                     <select id="cmap-select" class="select pop-select"></select>
@@ -63,7 +76,7 @@
                   </div>
                 </div>
 
-                <div class="pop-row" id="base-color-wrap">
+                <div class="pop-row" id="base-color-wrap" title="Base color used in Balls mode (when Colormap is off)">
                   <label class="pop-label" for="base-color-select">Base Color</label>
                   <div class="ctrl-group">
                     <select id="base-color-select" class="select pop-select">
@@ -76,7 +89,7 @@
                   </div>
                 </div>
 
-                <div class="pop-row" id="log-wrap">
+                <div class="pop-row" id="log-wrap" title="Apply Log10 scaling to positive numeric properties">
                   <span class="pop-label">Scale</span>
                   <label class="chk-label">
                     <input type="checkbox" id="log-chk" />
@@ -84,7 +97,7 @@
                   </label>
                 </div>
 
-                <div class="pop-row" id="range-wrap">
+                <div class="pop-row" id="range-wrap" title="Custom min/max bounds for numeric Heatmap or Both modes">
                   <span class="pop-label">Color Range</span>
                   <div class="ctrl-group clip-group">
                     <input type="number" id="color-min" class="input range-input" step="any" placeholder="Min" aria-label="Color scale minimum" />
@@ -96,9 +109,9 @@
 
                 <div class="pop-row" id="scope-wrap">
                   <span class="pop-label">Scale Scope</span>
-                  <div class="segmented small" id="scope-group" title="Color scale range: selected subset vs all elements">
-                    <button type="button" class="seg-btn active" data-scope="subset">Selected</button>
-                    <button type="button" class="seg-btn" data-scope="bulk">Bulk</button>
+                  <div class="segmented small" id="scope-group" title="Color scale range: all elements vs focused selection">
+                    <button type="button" class="seg-btn active" data-scope="bulk">All Elements</button>
+                    <button type="button" class="seg-btn" data-scope="subset">Focus Selected</button>
                   </div>
                 </div>
 
@@ -114,54 +127,92 @@
                 </div>
 
                 <div class="pop-row">
-                  <span class="pop-label">Temp Unit</span>
-                  <div class="segmented small" id="temp-unit-group" title="Display unit for temperature properties">
-                    <button type="button" class="seg-btn active" data-tunit="K">K</button>
-                    <button type="button" class="seg-btn" data-tunit="C">°C</button>
-                  </div>
-                </div>
-
-                <div class="pop-divider"></div>
-
-                <div class="pop-row">
                   <span class="pop-label">Gallery</span>
                   <button type="button" id="online-packs-btn" class="btn small">Browse Themes &amp; Maps…</button>
                 </div>
               </div>
+
+              <div class="settings-tab-pane hidden" data-stpane="units">
+                <div class="pop-row" title="Temperature unit for melting/boiling points, Debye temp, and phase slider">
+                  <span class="pop-label">Temp</span>
+                  <div class="segmented small" id="temp-unit-group">
+                    <button type="button" class="seg-btn active" data-tunit="K">K</button>
+                    <button type="button" class="seg-btn" data-tunit="C">°C</button>
+                    <button type="button" class="seg-btn" data-tunit="F">°F</button>
+                  </div>
+                </div>
+
+                <div class="pop-row" title="Pressure / elastic modulus unit (Bulk, Young's, Shear)">
+                  <span class="pop-label">Pressure</span>
+                  <div class="segmented small" id="press-unit-group">
+                    <button type="button" class="seg-btn active" data-punit="GPa">GPa</button>
+                    <button type="button" class="seg-btn" data-punit="MPa">MPa</button>
+                    <button type="button" class="seg-btn" data-punit="kbar">kbar</button>
+                    <button type="button" class="seg-btn" data-punit="Mpsi">Mpsi</button>
+                  </div>
+                </div>
+
+                <div class="pop-row" title="Energy unit for ionization, cohesive energy, heats, and affinities (Auto keeps native eV / kJ/mol)">
+                  <span class="pop-label">Energy</span>
+                  <div class="segmented small" id="energy-unit-group">
+                    <button type="button" class="seg-btn active" data-eunit="auto">Auto</button>
+                    <button type="button" class="seg-btn" data-eunit="eV">eV</button>
+                    <button type="button" class="seg-btn" data-eunit="kJ/mol">kJ/mol</button>
+                    <button type="button" class="seg-btn" data-eunit="kcal/mol">kcal/mol</button>
+                  </div>
+                </div>
+
+                <div class="pop-row" title="Distance unit for atomic/ionic/covalent radii and lattice constants (Auto keeps native pm / Å)">
+                  <span class="pop-label">Distance</span>
+                  <div class="segmented small" id="dist-unit-group">
+                    <button type="button" class="seg-btn active" data-dunit="auto">Auto</button>
+                    <button type="button" class="seg-btn" data-dunit="pm">pm</button>
+                    <button type="button" class="seg-btn" data-dunit="A">Å</button>
+                    <button type="button" class="seg-btn" data-dunit="nm">nm</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-tab-pane hidden" data-stpane="shortcuts">
+                <div id="shortcuts-pop-list" class="sc-list"></div>
+                <div class="pop-divider"></div>
+                <div class="pop-row">
+                  <button type="button" id="shortcuts-pop-reset" class="btn small">Reset Defaults</button>
+                  <button type="button" id="shortcuts-btn" class="btn small">All Gestures…</button>
+                </div>
+              </div>
             </div>
-
-            <button type="button" id="pt-export-btn" class="btn small" title="Export standardized Periodic Table diagram">⤓ Export</button>
           </div>
 
-          <!-- Sources & GitHub neatly tucked at Row 1 right next to He (cols 14..18) -->
-          <div class="ptable-top-right">
-            <button type="button" id="sources-btn" class="btn small icon-btn" title="Data Sources & References">
-              <span class="info-dot">i</span> Sources
-            </button>
-            <a id="repo-btn" class="btn small icon-btn hidden" href="https://github.com/SWeav02/litept" target="_blank" rel="noopener noreferrer" title="View repository & download offline app" style="text-decoration:none">
-              <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-              GitHub ↗
-            </a>
-          </div>
+          <button type="button" id="pt-export-btn" class="btn small" title="Export standardized Periodic Table diagram">⤓ Export</button>
+          <button type="button" id="panel-toggle-btn" class="btn small" title="Toggle Inspector &amp; Plots panel (Ctrl+J)">◫ Panel</button>
+        </div>
+      </div>
+    </header>
 
+    <!-- 2. Dockable Main Workspace (Full-Bleed Periodic Table + Draggable Splitter + Collapsible Visualizer Panes) -->
+    <div id="workspace" class="workspace dock-bottom">
+      <main class="card ptable-card" id="ptable-pane">
+        <div id="ptable-grid" class="ptable-grid">
+          <!-- Contextual Property Params + Legend centered in the periodic table recess (cols 4..14, rows 2..5) -->
           <div class="ptable-center-panel">
+            <div id="param-controls" class="param-controls hidden"></div>
             <div id="ptable-legend" class="ptable-legend"></div>
-            <div class="ptable-filter-row">
-              <div class="omnibox-wrap">
-                <svg class="omni-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="7" cy="7" r="4.8"/><path d="M10.8 10.8 14.2 14.2" stroke-linecap="round"/></svg>
-                <input id="search-input" class="input small omnibox-input" type="text" placeholder="Search elements, props, groups, rows, series..." autocomplete="off" title="Search elements, properties, periods/rows, groups, blocks, or series (Ctrl+K or /)" />
-                <kbd class="omni-kbd" aria-hidden="true">/</kbd>
-              </div>
-              <div class="filter-group" title="Filter elements by structure or property value">
-                <button type="button" id="filters-btn" class="btn small flt-val-btn" title="Filter by Period, Group, Block, Series, or Value">Filter ▾</button>
-              </div>
-              <span class="bar-sep"></span>
-              <button type="button" id="select-all-btn" class="btn small" title="Select all elements with available data for the active property">Select All</button>
-              <button type="button" id="invert-btn" class="btn small" title="Invert current element selection">Invert</button>
-              <button type="button" id="clear-btn" class="btn small clear-chip">Clear</button>
+          </div>
+
+          <!-- Bottom-left info & links (cols 1..3, rows 10..11) -->
+          <div class="ptable-bottom-left">
+            <button type="button" id="sel-badge" class="sel-badge ptable-sel-badge" title="Click to open comparison panel">Selected: 0</button>
+            <div class="linked-group ptable-links-row">
+              <button type="button" id="sources-btn" class="btn small icon-btn" title="Data Sources & References">
+                <span class="info-dot">i</span> Sources
+              </button>
+              <a id="repo-btn" class="btn small icon-btn" href="https://github.com/SWeav02/litept" target="_blank" rel="noopener noreferrer" title="View repository & releases on GitHub" style="text-decoration:none">
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+                GitHub
+              </a>
             </div>
           </div>
-          <div id="sel-badge" class="sel-badge ptable-sel-badge">Selected: 0</div>
         </div>
       </main>
 
@@ -180,7 +231,8 @@
             <div class="spacer"></div>
             <div class="pane-controls">
               <button type="button" id="split-toggle-btn" class="btn small icon-only-btn" title="Split into two side-by-side visualizer panes">⊞</button>
-              <button type="button" id="dock-toggle-btn" class="btn small icon-only-btn" title="Switch panel between Bottom and Side dock">◧</button>
+              <button type="button" id="dock-toggle-btn" class="btn small icon-only-btn" title="Dock panel: Bottom / Right / Left">◧</button>
+              <button type="button" id="panel-hide-btn" class="btn small icon-only-btn" title="Minimize panel (Ctrl+J)">✕</button>
             </div>
           </div>
           <div class="pane-toolbar" id="pane-toolbar-0"></div>
@@ -212,7 +264,16 @@
     <!-- 3. Status Bar -->
     <footer class="status-bar">
       <span id="status-text">Ready</span>
+      <button type="button" id="status-shortcuts-btn" class="status-shortcuts" title="View &amp; customize keyboard shortcuts">Click / Drag: Select · / Search · Ctrl+J Panel · ? Shortcuts</button>
     </footer>
+  </div>
+
+  <!-- Dock Position Selection Popover -->
+  <div id="dock-popover" class="plot-pop dock-popover hidden" role="dialog" aria-label="Panel Dock Position">
+    <div class="pop-label" style="margin-bottom:2px">Panel Position</div>
+    <button type="button" class="dock-opt-btn" data-dock="left"><span>◨</span><span>Dock Left</span></button>
+    <button type="button" class="dock-opt-btn" data-dock="bottom"><span>⬓</span><span>Dock Bottom</span></button>
+    <button type="button" class="dock-opt-btn" data-dock="right"><span>◧</span><span>Dock Right</span></button>
   </div>
 
   <!-- Unified Filter Popover (Structural + Active Property Value) -->
@@ -276,6 +337,9 @@
       <button type="button" id="flt-struct-done" class="btn small primary">Done</button>
     </div>
   </div>
+
+  <!-- Floating Element Hover Tooltip -->
+  <div id="tile-tooltip" class="tile-tooltip hidden" role="tooltip" aria-hidden="true"></div>
 
   <!-- Live Search Autocomplete Dropdown -->
   <div id="search-results" class="plot-pop search-results hidden" role="listbox" aria-label="Search suggestions"></div>
@@ -378,7 +442,25 @@
         <h2 id="diag-modal-title">Diagram</h2>
         <button type="button" id="close-diag-modal-btn" class="btn small">Close</button>
       </div>
+      <div id="diag-modal-toolbar" class="pane-toolbar"></div>
       <div id="diag-modal-body" class="diag-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts & Customization Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Keyboard Shortcuts">
+    <div class="modal-card shortcuts-modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Keyboard Shortcuts</h2>
+          <p class="modal-subtitle">Click any shortcut badge to rebind it — changes are saved automatically</p>
+        </div>
+        <div class="modal-header-actions">
+          <button type="button" id="shortcuts-reset-btn" class="btn small">Reset Defaults</button>
+          <button type="button" id="shortcuts-close-btn" class="btn small">Done</button>
+        </div>
+      </div>
+      <div id="shortcuts-body" class="shortcuts-body"></div>
     </div>
   </div>
 

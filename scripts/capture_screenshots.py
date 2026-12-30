@@ -36,7 +36,22 @@ def capture(out_dir: Path) -> None:
 
     configs = [
         (
-            "dark-mode.png",
+            "full-table.png",
+            {
+                "themeMode": "dark",
+                "property": "covalent_radius",
+                "colormap": "viridis",
+                "useColor": True,
+                "useSize": False,
+                "scopeMode": "bulk",
+                "selectedZs": [],
+                "inspectedZ": 26,
+                "panelOpen": False,
+                "splitOpen": False,
+            },
+        ),
+        (
+            "panel-mode.png",
             {
                 "themeMode": "dark",
                 "property": "cohesive_energy",
@@ -45,45 +60,17 @@ def capture(out_dir: Path) -> None:
                 "useSize": False,
                 "scopeMode": "bulk",
                 "selectedZs": PRESET_GROUPS["3d TM"],
-                "inspectedZ": 21,
-                "activeTab": "inspector",
-                "dockPosition": "bottom",
-                "splitOpen": True,
-                "splitTab": "plots",
-                "plotMode": "bar",
-            },
-        ),
-        (
-            "light-mode.png",
-            {
-                "themeMode": "light",
-                "property": "ionic_radius",
-                "colormap": "viridis",
-                "useColor": False,
-                "useSize": True,
-                "sizeShape": "sphere",
-                "scopeMode": "bulk",
-                "selectedZs": PRESET_GROUPS["3d TM"],
                 "inspectedZ": 26,
-                "activeTab": "inspector",
-                "dockPosition": "bottom",
-                "splitOpen": True,
-                "splitTab": "plots",
+                "panelOpen": True,
+                "dockPosition": "right",
+                "panelSize": 430,
+                "splitOpen": False,
+                "activeTab": "plots",
                 "plotMode": "scatter",
-            },
-        ),
-        (
-            "spacegroup-mode.png",
-            {
-                "themeMode": "dark",
-                "property": "space_group",
-                "colormap": "viridis",
-                "useColor": True,
-                "useSize": False,
-                "scopeMode": "bulk",
-                "selectedZs": [26, 27, 28, 29, 47, 74, 79],
-                "inspectedZ": 26,
-                "dockPosition": "bottom",
+                "scatterY": "phase_temp",
+                "scatterScope": "all",
+                "scatterLabels": "selected",
+                "scatterColor": "family",
             },
         ),
     ]
@@ -94,6 +81,7 @@ def capture(out_dir: Path) -> None:
             html_file = Path(td) / f"{filename}.html"
             html_file.write_text(html, encoding="utf-8")
             dest = out_dir / filename
+            win_size = "1480,880" if cfg.get("dockPosition") in ("left", "right") else "1360,880"
             subprocess.run(
                 [
                     browser,
@@ -101,7 +89,7 @@ def capture(out_dir: Path) -> None:
                     "--disable-gpu",
                     "--no-sandbox",
                     "--hide-scrollbars",
-                    "--window-size=1360,880",
+                    f"--window-size={win_size}",
                     f"--screenshot={dest}",
                     f"file://{html_file}",
                 ],

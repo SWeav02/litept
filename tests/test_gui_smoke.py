@@ -36,8 +36,8 @@ def test_html_bundle_contains_ui_and_data() -> None:
     assert "window.__LITEPT_BOOTSTRAP__" in html
     assert "Fm-3m (225)" in html
     assert "Data Sources &amp; References" in html
-    assert "use-color-chk" in html
-    assert "use-size-chk" in html
+    assert "quick-viz-btn" in html
+    assert "panel-toggle-btn" in html
     assert "size-shape-select" in html
     assert "LitePTDiagrams" in html
     assert "dock-splitter" in html

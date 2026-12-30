@@ -371,8 +371,8 @@ window.LitePTDiagrams = (() => {
 
     let eq = "";
     if (fitMode === "linear" && n >= 2) {
-      const ly0 = Math.max(yMin, Math.min(yMax, slope * xMin + intercept));
-      const ly1 = Math.max(yMin, Math.min(yMax, slope * xMax + intercept));
+      const ly0 = slope * xMin + intercept;
+      const ly1 = slope * xMax + intercept;
       inner += `<line x1="${sx(xMin).toFixed(1)}" y1="${sy(ly0).toFixed(1)}" x2="${sx(xMax).toFixed(1)}" y2="${sy(ly1).toFixed(1)}" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4,3" opacity="0.85"/>`;
       eq = `<span class="diag-leg-item">y = ${slope.toFixed(2)}x ${intercept >= 0 ? "+" : "−"} ${Math.abs(intercept).toFixed(2)}</span>`;
     } else if (fitMode === "quad" && n >= 4) {
@@ -389,11 +389,11 @@ window.LitePTDiagrams = (() => {
         const b = (s0 * (t1 * s4 - t2 * s3) - t0 * (s1 * s4 - s2 * s3) + s2 * (s1 * t2 - s2 * t1)) / det;
         const a = (s0 * (s2 * t2 - s3 * t1) - s1 * (s1 * t2 - s2 * t1) + t0 * (s1 * s3 - s2 * s2)) / det;
         const qPts = [];
-        for (let i = 0; i <= 40; i++) {
-          const xv = xMin + (i / 40) * (xMax - xMin);
+        for (let i = 0; i <= 48; i++) {
+          const xv = xMin + (i / 48) * (xMax - xMin);
           const u = xv - mx;
           const yv = a * u * u + b * u + c;
-          if (yv >= yMin && yv <= yMax) qPts.push(`${sx(xv).toFixed(1)},${sy(yv).toFixed(1)}`);
+          qPts.push(`${sx(xv).toFixed(1)},${sy(yv).toFixed(1)}`);
         }
         if (qPts.length > 1) {
           inner += `<polyline points="${qPts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="5,3" opacity="0.88"/>`;
@@ -443,7 +443,7 @@ window.LitePTDiagrams = (() => {
     const legend = `<span class="diag-leg-item">n = ${n}</span><span class="diag-leg-item">r = ${r.toFixed(3)}</span><span class="diag-leg-item"><strong>R² = ${r2.toFixed(3)}</strong></span>${eq}`;
     const xl = `${propX.short}${unitX ? ` (${unitX})` : ""}${logX ? " [Log]" : ""}`;
     const yl = `${propY.short}${unitY ? ` (${unitY})` : ""}${logY ? " [Log]" : ""}`;
-    const meta = showCrosshair ? { xMin, xMax, yMin, yMax, xLog: logX, yLog: logY, xName: "x", yName: "y" } : null;
+    const meta = { xMin, xMax, yMin, yMax, xLog: logX, yLog: logY, xName: "x", yName: "y", hideCrosshair: !showCrosshair };
     return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, xl, yl, gridInner, meta, inner)}`;
   }
 
@@ -481,8 +481,12 @@ window.LitePTDiagrams = (() => {
         inner += `<line x1="${x.toFixed(1)}" y1="${mt}" x2="${x.toFixed(1)}" y2="${mt + ph}" stroke="var(--border-strong)" stroke-dasharray="3,3" stroke-width="0.9" opacity="0.7"/>`;
       }
       const pCenters = [[1, 1.5], [2, 6], [3, 14], [4, 27], [5, 45], [6, 70], [7, 102]];
+      let lastPx = -1e9;
       for (const [pNum, cz] of pCenters) {
-        inner += `<text x="${sx(cz).toFixed(1)}" y="${mt + 11}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-weight="600" opacity="0.75">P${pNum}</text>`;
+        const px = sx(cz);
+        if (px < ml + 8 || px > ml + pw - 8 || px - lastPx < 18) continue;
+        lastPx = px;
+        inner += `<text x="${px.toFixed(1)}" y="${mt + 11}" text-anchor="middle" fill="var(--text-muted)" font-size="8.5" font-weight="600" opacity="0.75">P${pNum}</text>`;
       }
     }
 
@@ -963,8 +967,8 @@ window.LitePTDiagrams = (() => {
     return `<div class="diag-legend">${legend}</div>${svgFrame(w, h, ml, mr, mt, mb, `Mole Fraction x(${b.symbol})`, "Temperature (K)", inner, { xMin: 0, xMax: 1, yMin: tMin, yMax: tMax, xName: `x(${b.symbol})`, yName: "T", yUnit: "K" })}`;
   }
 
-  // ---- Interactive Crosshair, Tooltip & Click-to-Select Binder ----
-  function attachInteractivity(container, onSelectZ) {
+  // ---- Interactive Crosshair, Tooltip, Click-to-Select, Box-Zoom & Pan Binder ----
+  function attachInteractivity(container, onSelectZ, onHoverZ, zoomCfg = null) {
     const svg = container.querySelector("svg.diag-svg");
     if (!svg) return;
 
@@ -976,24 +980,31 @@ window.LitePTDiagrams = (() => {
       container.appendChild(tipEl);
     }
 
+    let suppressNextClick = false;
+
     // Event delegation for scatter/trend/box points (avoids 300+ per-point listeners)
     svg.addEventListener("mouseover", (ev) => {
       const pt = ev.target.closest?.(".sc-pt");
       if (!pt) return;
       tipEl.textContent = pt.dataset.tip || "";
       tipEl.classList.remove("hidden");
+      if (onHoverZ && pt.dataset.z) onHoverZ(Number(pt.dataset.z));
     });
     svg.addEventListener("mouseout", (ev) => {
-      if (ev.target.closest?.(".sc-pt")) tipEl.classList.add("hidden");
+      if (ev.target.closest?.(".sc-pt")) {
+        tipEl.classList.add("hidden");
+        if (onHoverZ) onHoverZ(null);
+      }
     });
     svg.addEventListener("click", (ev) => {
+      if (suppressNextClick) { suppressNextClick = false; return; }
       const pt = ev.target.closest?.(".sc-pt");
       if (!pt || !onSelectZ || !pt.dataset.z) return;
       ev.stopPropagation();
       onSelectZ(Number(pt.dataset.z));
     });
 
-    // Live SVG crosshair + coordinate readout (reuse 4 persistent SVG nodes instead of innerHTML churn)
+    // Live SVG crosshair + interactive Box-Zoom / Pan / Wheel-Zoom / Double-Click Reset
     const rawMeta = svg.getAttribute("data-plot-meta");
     if (!rawMeta) return;
     let m;
@@ -1006,20 +1017,39 @@ window.LitePTDiagrams = (() => {
       for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
       return el;
     };
+    const showXhair = !m.hideCrosshair;
     const vLine = mk("line", { y1: m.mt, y2: m.mt + ph, stroke: "var(--accent)", "stroke-width": "0.9", "stroke-dasharray": "3,3", opacity: "0.65" });
     const hLine = mk("line", { x1: m.ml, x2: m.ml + pw, stroke: "var(--accent)", "stroke-width": "0.9", "stroke-dasharray": "3,3", opacity: "0.65" });
     const rBox = mk("rect", { y: m.mt + 4, height: "18", rx: "4", fill: "var(--surface)", stroke: "var(--border-strong)", opacity: "0.94" });
     const rTxt = mk("text", { y: m.mt + 16, "text-anchor": "middle", fill: "var(--text)", "font-size": "9.5", "font-weight": "600" });
-    xhair.append(vLine, hLine, rBox, rTxt);
+    if (showXhair) xhair.append(vLine, hLine, rBox, rTxt);
     xhair.style.display = "none";
 
     const svgPt = svg.createSVGPoint();
-    svg.addEventListener("mousemove", (ev) => {
+    let cachedInvCtm = null;
+    let moveRaf = 0;
+    let lastX = 0, lastY = 0;
+    const clientToSvg = (cx, cy) => {
+      const inv = cachedInvCtm || svg.getScreenCTM()?.inverse();
+      if (!inv) return null;
+      svgPt.x = cx;
+      svgPt.y = cy;
+      return svgPt.matrixTransform(inv);
+    };
+    const toDataVal = (v, isLog) => {
+      const raw = isLog ? Math.pow(10, v) : v;
+      return String(Number(raw.toPrecision(5)));
+    };
+
+    svg.addEventListener("mouseenter", () => {
       const ctm = svg.getScreenCTM();
-      if (!ctm) return;
-      svgPt.x = ev.clientX;
-      svgPt.y = ev.clientY;
-      const loc = svgPt.matrixTransform(ctm.inverse());
+      cachedInvCtm = ctm ? ctm.inverse() : null;
+    });
+    const updateCrosshair = () => {
+      moveRaf = 0;
+      if (!showXhair) return;
+      const loc = clientToSvg(lastX, lastY);
+      if (!loc) return;
       const vx = loc.x, vy = loc.y;
       if (vx < m.ml || vx > m.ml + pw || vy < m.mt || vy > m.mt + ph) {
         xhair.style.display = "none";
@@ -1039,8 +1069,168 @@ window.LitePTDiagrams = (() => {
       rTxt.setAttribute("x", (boxX + boxW / 2).toFixed(1));
       rTxt.textContent = readout;
       xhair.style.display = "";
+    };
+    svg.addEventListener("mousemove", (ev) => {
+      if (!showXhair) return;
+      lastX = ev.clientX;
+      lastY = ev.clientY;
+      if (!moveRaf) moveRaf = requestAnimationFrame(updateCrosshair);
     });
-    svg.addEventListener("mouseleave", () => { xhair.style.display = "none"; tipEl.classList.add("hidden"); });
+    svg.addEventListener("mouseleave", () => {
+      cachedInvCtm = null;
+      if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+      xhair.style.display = "none";
+      tipEl.classList.add("hidden");
+      if (onHoverZ) onHoverZ(null);
+    });
+
+    // ---- Interactive Box-Zoom, Pan, Wheel-Zoom & Double-Click Reset ----
+    if (!zoomCfg || typeof zoomCfg.onAxesChange !== "function") return;
+    const hasX = zoomCfg.hasX !== false;
+    const hasY = zoomCfg.hasY !== false;
+    const zoomRect = mk("rect", {
+      fill: "var(--accent-soft)",
+      stroke: "var(--accent)",
+      "stroke-width": "1.2",
+      "stroke-dasharray": "4,2",
+      "pointer-events": "none",
+      display: "none",
+    });
+    svg.appendChild(zoomRect);
+
+    const isPanMode = () => Boolean(zoomCfg.getPanMode?.());
+    svg.style.cursor = isPanMode() ? "grab" : "crosshair";
+
+    svg.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0 && ev.button !== 1) return;
+      const ctm = svg.getScreenCTM();
+      cachedInvCtm = ctm ? ctm.inverse() : null;
+      const start = clientToSvg(ev.clientX, ev.clientY);
+      if (!start) return;
+      if (start.x < m.ml || start.x > m.ml + pw || start.y < m.mt || start.y > m.mt + ph) return;
+
+      const mode = (ev.button === 1 || ev.shiftKey || isPanMode()) ? "pan" : "box";
+      ev.preventDefault();
+      let moved = false;
+      let cur = start;
+      let panRaf = 0;
+      const startXMin = m.xMin, startXMax = m.xMax, startYMin = m.yMin, startYMax = m.yMax;
+      if (mode === "pan") document.body.style.cursor = "grabbing";
+
+      const computePanAxes = (pt) => {
+        const dx = pt.x - start.x;
+        const dy = pt.y - start.y;
+        const next = {};
+        if (hasX) {
+          const dDataX = -(dx / pw) * (startXMax - startXMin);
+          next.xMin = toDataVal(startXMin + dDataX, m.xLog);
+          next.xMax = toDataVal(startXMax + dDataX, m.xLog);
+        }
+        if (hasY) {
+          const dDataY = (dy / ph) * (startYMax - startYMin);
+          next.yMin = toDataVal(startYMin + dDataY, m.yLog);
+          next.yMax = toDataVal(startYMax + dDataY, m.yLog);
+        }
+        return next;
+      };
+
+      const onMove = (me) => {
+        const pt = clientToSvg(me.clientX, me.clientY);
+        if (!pt) return;
+        cur = mode === "pan"
+          ? pt
+          : {
+              x: Math.max(m.ml, Math.min(m.ml + pw, pt.x)),
+              y: Math.max(m.mt, Math.min(m.mt + ph, pt.y)),
+            };
+        const dx = cur.x - start.x;
+        const dy = cur.y - start.y;
+        if (!moved && Math.hypot(dx, dy) < 5) return;
+        moved = true;
+        xhair.style.display = "none";
+        if (mode === "pan") {
+          if (typeof zoomCfg.onLivePan === "function" && !panRaf) {
+            panRaf = requestAnimationFrame(() => {
+              panRaf = 0;
+              zoomCfg.onLivePan(computePanAxes(cur));
+            });
+          }
+        } else {
+          const rx = hasX ? Math.min(start.x, cur.x) : m.ml;
+          const ry = hasY ? Math.min(start.y, cur.y) : m.mt;
+          const rw = hasX ? Math.abs(cur.x - start.x) : pw;
+          const rh = hasY ? Math.abs(cur.y - start.y) : ph;
+          zoomRect.setAttribute("x", rx.toFixed(1));
+          zoomRect.setAttribute("y", ry.toFixed(1));
+          zoomRect.setAttribute("width", rw.toFixed(1));
+          zoomRect.setAttribute("height", rh.toFixed(1));
+          zoomRect.setAttribute("display", "");
+        }
+      };
+
+      const onUp = () => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        if (panRaf) { cancelAnimationFrame(panRaf); panRaf = 0; }
+        zoomRect.setAttribute("display", "none");
+        document.body.style.cursor = "";
+        svg.style.cursor = isPanMode() ? "grab" : "crosshair";
+        if (!moved) return;
+        suppressNextClick = true;
+        if (mode === "pan") {
+          zoomCfg.onAxesChange(computePanAxes(cur));
+        } else {
+          const next = {};
+          const x0 = Math.min(start.x, cur.x), x1 = Math.max(start.x, cur.x);
+          const y0 = Math.min(start.y, cur.y), y1 = Math.max(start.y, cur.y);
+          if (hasX && (x1 - x0) >= 8) {
+            next.xMin = toDataVal(startXMin + ((x0 - m.ml) / pw) * (startXMax - startXMin), m.xLog);
+            next.xMax = toDataVal(startXMin + ((x1 - m.ml) / pw) * (startXMax - startXMin), m.xLog);
+          }
+          if (hasY && (y1 - y0) >= 8) {
+            next.yMin = toDataVal(startYMin + ((m.mt + ph - y1) / ph) * (startYMax - startYMin), m.yLog);
+            next.yMax = toDataVal(startYMin + ((m.mt + ph - y0) / ph) * (startYMax - startYMin), m.yLog);
+          }
+          if (Object.keys(next).length) zoomCfg.onAxesChange(next);
+        }
+      };
+
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+
+    // Wheel zoom centered at cursor (Ctrl+Wheel stays reserved for panel zoom)
+    svg.addEventListener("wheel", (ev) => {
+      if (ev.ctrlKey) return;
+      const ctm = svg.getScreenCTM();
+      cachedInvCtm = ctm ? ctm.inverse() : null;
+      const loc = clientToSvg(ev.clientX, ev.clientY);
+      if (!loc || loc.x < m.ml || loc.x > m.ml + pw || loc.y < m.mt || loc.y > m.mt + ph) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const factor = ev.deltaY < 0 ? 0.82 : 1.22;
+      const next = {};
+      if (hasX) {
+        const fx = (loc.x - m.ml) / pw;
+        const cx = m.xMin + fx * (m.xMax - m.xMin);
+        const spanX = (m.xMax - m.xMin) * factor;
+        next.xMin = toDataVal(cx - fx * spanX, m.xLog);
+        next.xMax = toDataVal(cx + (1 - fx) * spanX, m.xLog);
+      }
+      if (hasY) {
+        const fy = (m.mt + ph - loc.y) / ph;
+        const cy = m.yMin + fy * (m.yMax - m.yMin);
+        const spanY = (m.yMax - m.yMin) * factor;
+        next.yMin = toDataVal(cy - fy * spanY, m.yLog);
+        next.yMax = toDataVal(cy + (1 - fy) * spanY, m.yLog);
+      }
+      if (Object.keys(next).length) zoomCfg.onAxesChange(next);
+    }, { passive: false });
+
+    svg.addEventListener("dblclick", (ev) => {
+      ev.preventDefault();
+      if (typeof zoomCfg.onReset === "function") zoomCfg.onReset();
+    });
   }
 
   return {

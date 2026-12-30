@@ -2,13 +2,22 @@
   "use strict";
 
   const BOOT = window.__LITEPT_BOOTSTRAP__;
-  const ELEMENTS = BOOT.elements;
+  const ELEMENTS = Array.isArray(BOOT.elements)
+    ? BOOT.elements
+    : BOOT.elements.r.map((row) => {
+        const obj = {};
+        for (let i = 0; i < BOOT.elements.c.length; i++) {
+          if (row[i] !== null) obj[BOOT.elements.c[i]] = row[i];
+        }
+        return obj;
+      });
   const PROPERTIES = BOOT.properties;
   const REFERENCES = BOOT.references;
   const PROP_SOURCES = BOOT.propertySources || {};
   const REF_BY_ID = Object.fromEntries(REFERENCES.map((r) => [r.id, r]));
 
   const BY_Z = Object.fromEntries(ELEMENTS.map((e) => [e.z, e]));
+  const BY_SYM = Object.fromEntries(ELEMENTS.map((e) => [e.symbol, e]));
   const PROP_BY_KEY = Object.fromEntries(PROPERTIES.map((p) => [p.key, p]));
 
   const COLORMAPS = Object.fromEntries(
@@ -137,8 +146,40 @@
     ? INIT.enabledThemes
     : [...DEFAULT_THEME_KEYS, ...Object.keys(INIT.customThemes || {}).filter((k) => !DEFAULT_THEME_KEYS.includes(k))];
 
+  const DEFAULT_SHORTCUTS = {
+    search: "/",
+    togglePanel: "Ctrl+J",
+    toggleLog: "L",
+    cycleViz: "V",
+    openShortcuts: "?",
+  };
+  const SHORTCUT_DEFS = [
+    { id: "search", label: "Focus Search Omnibox", note: "Also Ctrl+K / Ctrl+F" },
+    { id: "togglePanel", label: "Toggle Inspector & Plots Panel", note: "VS Code style" },
+    { id: "cycleViz", label: "Cycle Display Mode", note: "Heatmap → Balls → Both" },
+    { id: "toggleLog", label: "Toggle Log10 Scale", note: "Numeric properties" },
+    { id: "openShortcuts", label: "Show Keyboard Shortcuts", note: "Opens this dialog" },
+  ];
+  const STATIC_GESTURES = [
+    ["Arrow Keys", "Navigate elements on the periodic table grid"],
+    ["Space / Enter", "Select or deselect the focused element"],
+    ["Esc", "Close open modal/popover, or clear selection"],
+    ["Click / Drag", "Select single or paint-select multiple elements"],
+    ["Shift + Click", "Range-select elements, or add/remove Group, Period, or Legend category"],
+    ["Double-Click Tile", "Open the Element Inspector directly"],
+    ["Drag on Plot", "Box-zoom plot (or Pan when ✋ Pan mode is active)"],
+    ["Middle-Drag / Shift+Drag on Plot", "Pan zoomed plot"],
+    ["Wheel / Double-Click on Plot", "Zoom at cursor / Reset plot axes"],
+    ["Ctrl + Wheel / Ctrl + 0", "Zoom hovered panel / Reset panel zoom"],
+  ];
+
+  const initShortcuts = {
+    ...DEFAULT_SHORTCUTS,
+    ...(INIT.shortcuts && typeof INIT.shortcuts === "object" ? INIT.shortcuts : {}),
+  };
+
   const state = {
-    property: PROP_BY_KEY[INIT.property] ? INIT.property : "ionic_radius",
+    property: PROP_BY_KEY[INIT.property] ? INIT.property : "electronegativity",
     propParams: (INIT.propParams && typeof INIT.propParams === "object") ? { ...INIT.propParams } : {},
     colormap: INIT.colormap || "viridis",
     reverseCmap: Boolean(INIT.reverseCmap),
@@ -150,17 +191,21 @@
     logScale: Boolean(INIT.logScale),
     colorMin: "",
     colorMax: "",
-    scopeMode: INIT.scopeMode === "bulk" ? "bulk" : "subset",
+    scopeMode: INIT.scopeMode === "subset" ? "subset" : "bulk",
     selectedZs: Array.isArray(INIT.selectedZs) ? INIT.selectedZs.filter((z) => BY_Z[z]) : [],
     inspectedZ: BY_Z[INIT.inspectedZ] ? INIT.inspectedZ : 26,
     sortMode: INIT.sortMode === "z" ? "z" : "value",
     themeMode: INIT.themeMode || "auto",
-    tempUnit: INIT.tempUnit === "C" ? "C" : "K",
+    tempUnit: ["K", "C", "F"].includes(INIT.tempUnit) ? INIT.tempUnit : "K",
+    pressUnit: ["GPa", "MPa", "kbar", "Mpsi"].includes(INIT.pressUnit) ? INIT.pressUnit : "GPa",
+    energyUnit: ["auto", "eV", "kJ/mol", "kcal/mol"].includes(INIT.energyUnit) ? INIT.energyUnit : "auto",
+    distUnit: ["auto", "pm", "A", "nm"].includes(INIT.distUnit) ? INIT.distUnit : "auto",
     activeTab: VALID_TABS.includes(INIT.activeTab) ? INIT.activeTab : "inspector",
-    splitOpen: INIT.splitOpen !== undefined ? Boolean(INIT.splitOpen) : true,
+    panelOpen: INIT.panelOpen !== undefined ? Boolean(INIT.panelOpen) : false,
+    splitOpen: INIT.splitOpen !== undefined ? Boolean(INIT.splitOpen) : false,
     splitTab: VALID_TABS.includes(INIT.splitTab) ? INIT.splitTab : "plots",
     splitRatio: Number(INIT.splitRatio) >= 0.2 && Number(INIT.splitRatio) <= 0.8 ? Number(INIT.splitRatio) : 0.5,
-    dockPosition: INIT.dockPosition === "right" ? "right" : "bottom",
+    dockPosition: ["bottom", "right", "left"].includes(INIT.dockPosition) ? INIT.dockPosition : "bottom",
     panelSize: Number(INIT.panelSize) > 150 ? Number(INIT.panelSize) : 270,
     tableCols: Array.isArray(INIT.tableCols) ? INIT.tableCols.filter((k) => PROP_BY_KEY[k]) : [],
     inspFilter: "",
@@ -175,7 +220,6 @@
     // Plots & Explore sub-states
     plotMode: ["bar", "scatter", "trend", "hist", "box"].includes(INIT.plotMode) ? INIT.plotMode : "bar",
     ptSubMode: "pt",
-    scatterYCat: "All",
     scatterY: PROP_BY_KEY[INIT.scatterY] ? INIT.scatterY : "phase_temp",
     scatterLogX: Boolean(INIT.scatterLogX),
     scatterLogY: Boolean(INIT.scatterLogY),
@@ -197,6 +241,7 @@
     boxLogY: Boolean(INIT.boxLogY),
     boxShowPoints: INIT.boxShowPoints !== false,
     plotAxes: defaultPlotAxes(),
+    plotPanMode: false,
     enabledColormaps: initEnabledCmaps,
     enabledThemes: initEnabledThemes,
     customColormaps: (INIT.customColormaps && typeof INIT.customColormaps === "object") ? { ...INIT.customColormaps } : {},
@@ -204,6 +249,7 @@
     alloyView: INIT.alloyView === "phase" ? "phase" : "rules",
     alloyHostZ: BY_Z[INIT.alloyHostZ] ? INIT.alloyHostZ : null,
     alloySoluteZ: BY_Z[INIT.alloySoluteZ] ? INIT.alloySoluteZ : null,
+    shortcuts: initShortcuts,
     tableSortCol: "z",
     tableSortAsc: true,
     hoveredZ: null,
@@ -213,12 +259,12 @@
   const PERSIST_KEYS = [
     "property", "propParams", "colormap", "reverseCmap", "useColor", "useSize", "sizeShape",
     "baseColorMode", "baseColorCustom", "logScale", "scopeMode", "selectedZs", "inspectedZ",
-    "sortMode", "themeMode", "tempUnit", "activeTab", "splitOpen", "splitTab", "splitRatio", "dockPosition", "panelSize",
+    "sortMode", "themeMode", "tempUnit", "pressUnit", "energyUnit", "distUnit", "activeTab", "panelOpen", "splitOpen", "splitTab", "splitRatio", "dockPosition", "panelSize",
     "tableCols", "plotMode", "scatterY", "scatterLogX", "scatterLogY", "scatterColor",
     "scatterLabels", "scatterFitMode", "scatterScope", "scatterGrid", "scatterIdentity",
     "scatterCrosshair", "scatterRadius", "scatterOpacity", "trendLogY", "trendLines",
     "trendPeriods", "histBins", "histLogX", "boxGroupBy", "boxLogY", "boxShowPoints",
-    "enabledColormaps", "enabledThemes", "customColormaps", "customThemes",
+    "enabledColormaps", "enabledThemes", "customColormaps", "customThemes", "shortcuts",
     "alloyView", "alloyHostZ", "alloySoluteZ",
   ];
 
@@ -450,7 +496,7 @@
   function positionFloatingPopover(anchorEl, popEl, widthPx = 265, alignRight = false) {
     popEl.style.position = "fixed";
     popEl.style.width = `${widthPx}px`;
-    popEl.style.zIndex = "80";
+    popEl.style.zIndex = "115";
     popEl.style.right = "auto";
     popEl.classList.remove("hidden");
     const r = anchorEl.getBoundingClientRect();
@@ -487,28 +533,121 @@
     return anchor;
   }
 
-  function mountDiagramCanvas(tb, body, { renderSvg, title, expandTitle, baseName, baseW = 700, baseH = 340, exportTip = "Export plot" }) {
+  function computeDiagramSize(container, fallbackW = 580, fallbackH = 260) {
+    const rawW = (container?.clientWidth || 0) - 20;
+    const rawH = (container?.clientHeight || 0) - 16;
+    if (rawW < 120 || rawH < 100) return [fallbackW, fallbackH];
+    // Clamp aspect ratio to [0.78, 2.35] so plots fill the panel generously without becoming extremely oblong
+    const minAR = 0.78;
+    const maxAR = 2.35;
+    let w = rawW;
+    let h = rawH;
+    const ar = w / h;
+    if (ar > maxAR) w = h * maxAR;
+    else if (ar < minAR) h = w / minAR;
+    // Keep coordinate space legible in compact panes
+    if (w < 360) {
+      const s = 360 / w;
+      w *= s;
+      h *= s;
+    }
+    return [Math.round(w), Math.round(h)];
+  }
+
+  function mountDiagramCanvas(tb, body, { renderSvg, title, expandTitle, baseName, baseW = 700, baseH = 340, exportTip = "Export plot", zoomable = null }) {
+    if (body._diagRO) {
+      body._diagRO.disconnect();
+      body._diagRO = null;
+    }
     const wrap = document.createElement("div");
     wrap.className = "diag-canvas";
-    wrap.innerHTML = renderSvg(580, 235);
-    window.LitePTDiagrams.attachInteractivity(wrap, toggleSelectElement);
     body.appendChild(wrap);
+
+    let lastW = 0, lastH = 0, rafId = 0;
+    const zoomCfg = zoomable ? {
+      hasX: zoomable.hasX !== false,
+      hasY: zoomable.hasY !== false,
+      getPanMode: () => state.plotPanMode,
+      onLivePan: (next) => {
+        state.plotAxes = { ...state.plotAxes, ...next };
+        wrap.innerHTML = renderSvg(lastW || 580, lastH || 260);
+      },
+      onAxesChange: (next) => {
+        state.plotAxes = { ...state.plotAxes, ...next };
+        renderAllPanes();
+      },
+      onReset: () => {
+        const ax = state.plotAxes;
+        if (ax.xMin === "" && ax.xMax === "" && ax.yMin === "" && ax.yMax === "") return;
+        state.plotAxes = defaultPlotAxes();
+        renderAllPanes();
+        setStatus("Plot view reset");
+      },
+    } : null;
+
+    const draw = () => {
+      const [w, h] = computeDiagramSize(wrap, 580, 260);
+      if (Math.abs(w - lastW) < 8 && Math.abs(h - lastH) < 8 && lastW > 0) return;
+      lastW = w;
+      lastH = h;
+      wrap.innerHTML = renderSvg(w, h);
+      window.LitePTDiagrams.attachInteractivity(wrap, toggleSelectElement, brushTileZ, zoomCfg);
+    };
+    draw();
+
+    if (typeof ResizeObserver !== "undefined") {
+      const ro = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => { rafId = 0; draw(); });
+      });
+      ro.observe(wrap);
+      body._diagRO = ro;
+    }
+
+    if (zoomCfg) {
+      const ax = state.plotAxes;
+      const isZoomed = ax.xMin !== "" || ax.xMax !== "" || ax.yMin !== "" || ax.yMax !== "";
+      if (isZoomed) {
+        const rstBtn = document.createElement("button");
+        rstBtn.type = "button";
+        rstBtn.className = "btn small active-flt";
+        rstBtn.title = "Reset plot zoom & pan (or double-click plot)";
+        rstBtn.textContent = "↺ Reset";
+        rstBtn.addEventListener("click", () => zoomCfg.onReset());
+        tb.appendChild(rstBtn);
+      }
+      const panBtn = document.createElement("button");
+      panBtn.type = "button";
+      panBtn.className = `btn small icon-only-btn${state.plotPanMode ? " active-flt" : ""}`;
+      panBtn.title = state.plotPanMode
+        ? "Pan mode (Left-drag pans; click for Box-Zoom mode)"
+        : "Box-Zoom mode (Left-drag zooms, Middle/Shift-drag pans; click for Pan mode)";
+      panBtn.textContent = state.plotPanMode ? "✋" : "⬚";
+      panBtn.addEventListener("click", () => {
+        state.plotPanMode = !state.plotPanMode;
+        renderAllPanes();
+      });
+      tb.appendChild(panBtn);
+    }
 
     tb.appendChild(createExportButton(() => openImageExportModal({
       title,
       baseName,
       buildSvg: (bgOpt) => serializeSvgForExport(wrap, bgOpt),
-      baseW,
-      baseH,
+      baseW: lastW || baseW,
+      baseH: lastH || baseH,
     }), exportTip));
 
-    const expBtn = document.createElement("button");
-    expBtn.type = "button";
-    expBtn.className = "btn small icon-only-btn";
-    expBtn.title = "Expand plot";
-    expBtn.textContent = "⤢";
-    expBtn.addEventListener("click", () => openDiagModal(expandTitle || title, renderSvg(900, 520)));
-    tb.appendChild(expBtn);
+    if (body.id !== "diag-modal-body") {
+      const expBtn = document.createElement("button");
+      expBtn.type = "button";
+      expBtn.className = "btn small icon-only-btn";
+      expBtn.title = "Expand plot";
+      expBtn.textContent = "⤢";
+      const srcTab = tb.id === "pane-toolbar-0" ? state.activeTab : (tb.id === "pane-toolbar-1" ? state.splitTab : "plots");
+      expBtn.addEventListener("click", () => openDiagModal(expandTitle || title, srcTab));
+      tb.appendChild(expBtn);
+    }
     return wrap;
   }
 
@@ -540,9 +679,37 @@
     });
   }
 
+  function tempUnitLabel() {
+    return state.tempUnit === "C" ? "°C" : (state.tempUnit === "F" ? "°F" : "K");
+  }
+
+  function tempFromK(tk) {
+    if (state.tempUnit === "C") return tk - 273.15;
+    if (state.tempUnit === "F") return (tk - 273.15) * 9 / 5 + 32;
+    return tk;
+  }
+
+  function tempToK(disp) {
+    if (state.tempUnit === "C") return disp + 273.15;
+    if (state.tempUnit === "F") return (disp - 32) * 5 / 9 + 273.15;
+    return disp;
+  }
+
   function propUnit(prop) {
     if (!prop?.unit) return "";
-    return prop.unit === "K" && state.tempUnit === "C" ? "°C" : prop.unit;
+    const u = prop.unit;
+    if (u === "K") return tempUnitLabel();
+    if (u === "GPa") return state.pressUnit;
+    if (u === "eV" || u === "eV/atom" || u === "kJ/mol") {
+      if (state.energyUnit === "auto") return u;
+      if (state.energyUnit === "eV" && u === "eV/atom") return "eV/atom";
+      return state.energyUnit;
+    }
+    if (u === "pm" || u === "Å") {
+      if (state.distUnit === "auto") return u;
+      return state.distUnit === "A" ? "Å" : state.distUnit;
+    }
+    return u;
   }
 
   function computeStatsSummary(nums, decimals = 2) {
@@ -872,6 +1039,7 @@
 
   function applyTheme() {
     const root = document.documentElement;
+    root.style.removeProperty("background");
     CUSTOM_THEME_VARS.forEach((v) => root.style.removeProperty(v));
     let isDark = false;
     const tObj = previewThemeObj || (state.themeMode.startsWith("custom:") ? (BUILTIN_THEMES[state.themeMode.slice(7)] || state.customThemes[state.themeMode.slice(7)]) : null);
@@ -888,6 +1056,11 @@
     }
     const prevAccent = cachedAccent;
     cachedAccent = getComputedStyle(root).getPropertyValue("--accent").trim() || "#2563EB";
+    const qtBtn = $("quick-theme-btn");
+    if (qtBtn) {
+      qtBtn.textContent = isDark ? "☀" : "☾";
+      qtBtn.title = isDark ? "Switch to Light theme" : "Switch to Dark theme";
+    }
     postNative("set_theme", { dark: isDark });
     if (prevAccent !== cachedAccent && !state.useColor && state.baseColorMode === "accent" && TILE_REFS.length) {
       renderPeriodicTable();
@@ -922,8 +1095,8 @@
     }
     if (prop.param_kind === "temperature") {
       const T = Number(pvals.temp_k ?? 298);
+      const tLbl = `${Math.round(tempFromK(T))} ${tempUnitLabel()}`;
       const tm = elem.melting_point, tb = elem.boiling_point;
-      const tLbl = state.tempUnit === "C" ? `${Math.round(T - 273.15)} °C` : `${T} K`;
       if (tb != null && T >= tb) return { value: "Gas", meta: tLbl };
       if (tm != null && T >= tm) return { value: "Liquid", meta: tLbl };
       if (tm != null || tb != null) return { value: "Solid", meta: tLbl };
@@ -955,10 +1128,37 @@
     return { value: elem[prop.key], meta: "" };
   }
 
+  function convertUnitValue(val, baseUnit) {
+    const n = Number(val);
+    if (val == null || val === "" || Number.isNaN(n)) return val;
+    if (baseUnit === "K" && state.tempUnit !== "K") {
+      return Number(tempFromK(n).toFixed(2));
+    }
+    if (baseUnit === "GPa" && state.pressUnit !== "GPa") {
+      const mult = state.pressUnit === "MPa" ? 1000 : (state.pressUnit === "kbar" ? 10 : 0.1450377377);
+      return Number((n * mult).toPrecision(5));
+    }
+    if ((baseUnit === "eV" || baseUnit === "eV/atom" || baseUnit === "kJ/mol") && state.energyUnit !== "auto") {
+      const isEv = baseUnit === "eV" || baseUnit === "eV/atom";
+      let out = n;
+      if (state.energyUnit === "eV" && !isEv) out = n * 0.010364269;
+      else if (state.energyUnit === "kJ/mol" && isEv) out = n * 96.485332;
+      else if (state.energyUnit === "kcal/mol") out = isEv ? n * 23.060548 : n / 4.184;
+      return Number(out.toPrecision(5));
+    }
+    if ((baseUnit === "pm" || baseUnit === "Å") && state.distUnit !== "auto") {
+      const pm = baseUnit === "Å" ? n * 100 : n;
+      const out = state.distUnit === "pm" ? pm : (state.distUnit === "A" ? pm / 100 : pm / 1000);
+      return Number(out.toPrecision(5));
+    }
+    return val;
+  }
+
   function resolveValue(elem, prop) {
     const res = resolveRawValue(elem, prop);
-    if (prop.unit === "K" && state.tempUnit === "C" && res.value != null && !Number.isNaN(Number(res.value))) {
-      return { value: Number((Number(res.value) - 273.15).toFixed(2)), meta: res.meta };
+    if (prop.unit && res.value != null && !Number.isNaN(Number(res.value))) {
+      const conv = convertUnitValue(res.value, prop.unit);
+      if (conv !== res.value) return { value: conv, meta: res.meta };
     }
     return res;
   }
@@ -972,7 +1172,7 @@
     }
     if (prop.param_kind === "temperature") {
       const tk = Number(pvals.temp_k ?? 298);
-      return state.tempUnit === "C" ? ` · ${Math.round(tk - 273.15)} °C` : ` · ${tk} K`;
+      return ` · ${Math.round(tempFromK(tk))} ${tempUnitLabel()}`;
     }
     if (prop.param_kind === "ionic") {
       const parts = [];
@@ -1014,34 +1214,32 @@
     return [vmin, vmax];
   }
 
-  // ---- Static Controls Init ----
-  function populatePropertySelect() {
-    const propSelect = $("prop-select");
-    propSelect.innerHTML = "";
+  // ---- Shared Grouped Property Selector Builder ----
+  function buildGroupedPropOptionsHtml(propList, selectedKey) {
     const byGroup = new Map();
-    for (const p of PROPERTIES) {
+    for (const p of propList) {
       if (!byGroup.has(p.group)) byGroup.set(p.group, []);
       byGroup.get(p.group).push(p);
     }
+    let html = "";
     for (const [grp, list] of byGroup.entries()) {
-      const og = document.createElement("optgroup");
-      og.label = grp;
+      html += `<optgroup label="${esc(grp)}">`;
       for (const p of list) {
-        const opt = document.createElement("option");
-        opt.value = p.key;
         const u = propUnit(p);
         const suffix = u ? ` (${u})` : (p.type !== "numeric" ? " · Discrete" : "");
-        opt.textContent = `${p.short}${suffix}`;
-        opt.title = PROP_DESCRIPTIONS[p.key] || p.label;
-        og.appendChild(opt);
+        const title = PROP_DESCRIPTIONS[p.key] || p.label;
+        html += `<option value="${esc(p.key)}" title="${esc(title)}"${p.key === selectedKey ? " selected" : ""}>${esc(p.short + suffix)}</option>`;
       }
-      propSelect.appendChild(og);
+      html += `</optgroup>`;
     }
-    if (PROP_BY_KEY[state.property]) propSelect.value = state.property;
-    else if (PROPERTIES.length) {
-      state.property = PROPERTIES[0].key;
-      propSelect.value = state.property;
-    }
+    return html;
+  }
+
+  function populatePropertySelect() {
+    const propSelect = $("prop-select");
+    if (!PROP_BY_KEY[state.property] && PROPERTIES.length) state.property = PROPERTIES[0].key;
+    propSelect.innerHTML = buildGroupedPropOptionsHtml(PROPERTIES, state.property);
+    propSelect.value = state.property;
   }
 
   function updatePropInfoTooltip(prop) {
@@ -1158,8 +1356,6 @@
     populatePropertySelect();
 
     syncCustomPacksToControls();
-    $("use-color-chk").checked = state.useColor;
-    $("use-size-chk").checked = state.useSize;
     $("size-shape-select").value = state.sizeShape;
     $("base-color-select").value = state.baseColorMode;
     $("base-color-custom").value = state.baseColorCustom;
@@ -1224,17 +1420,62 @@
     updateValueFilterUI();
     updateFilterOptions();
 
-    // Periodic table tiles
+    // Periodic table tiles + clickable Group (1–18), Period (1–7), and f-block headers
     const ptableGrid = $("ptable-grid");
-    const addPh = (r, c, txt, cls) => {
-      const el = document.createElement("div");
-      el.className = cls; el.style.gridRow = r; el.style.gridColumn = c; el.textContent = txt;
+
+    const toggleHeaderSelection = (zs, label, additive) => {
+      if (SINGLE_SELECT_PROPS.has(currentProp().key) || !zs.length) return;
+      if (additive) {
+        const cur = new Set(state.selectedZs);
+        const allIn = zs.every((z) => cur.has(z));
+        if (allIn) zs.forEach((z) => cur.delete(z));
+        else zs.forEach((z) => cur.add(z));
+        state.selectedZs = [...cur];
+      } else {
+        const same = state.selectedZs.length === zs.length && zs.every((z) => state.selectedZs.includes(z));
+        state.selectedZs = same ? [] : [...zs];
+      }
+      if (state.selectedZs.length) state.inspectedZ = state.selectedZs[0];
+      renderAll();
+      persistSettings();
+      setStatus(state.selectedZs.length ? `Selected ${label} (${state.selectedZs.length} elements)` : "Selection cleared");
+    };
+
+    const setHeaderHover = (zs, on) => {
+      for (const z of zs) TILE_BY_Z[z]?.tile.classList.toggle("header-hover", on);
+    };
+
+    const addHeaderBtn = (r, c, txt, cls, zs, title, label) => {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = cls;
+      el.style.gridRow = r;
+      el.style.gridColumn = c;
+      el.textContent = txt;
+      el.title = `${title} (Shift+click to add/remove)`;
+      el.addEventListener("click", (ev) => toggleHeaderSelection(zs, label, ev.shiftKey));
+      el.addEventListener("mouseenter", () => setHeaderHover(zs, true));
+      el.addEventListener("mouseleave", () => setHeaderHover(zs, false));
       ptableGrid.appendChild(el);
     };
-    addPh(6, 3, "57–71", "tile placeholder");
-    addPh(7, 3, "89–103", "tile placeholder");
-    addPh(9, 3, "La–Lu", "fblock-label");
-    addPh(10, 3, "Ac–Lr", "fblock-label");
+
+    // Group headers (1..18) in grid row 1, cols 2..19
+    for (let g = 1; g <= 18; g++) {
+      const zs = ELEMENTS.filter((e) => e.group_id === g).map((e) => e.z);
+      addHeaderBtn(1, g + 1, String(g), "pt-hdr pt-group-hdr", zs, `Select Group ${g}`, `Group ${g}`);
+    }
+    // Period headers (1..7) in grid col 1, rows 2..8
+    for (let p = 1; p <= 7; p++) {
+      const zs = ELEMENTS.filter((e) => e.period === p).map((e) => e.z);
+      addHeaderBtn(p + 1, 1, String(p), "pt-hdr pt-period-hdr", zs, `Select Period ${p}`, `Period ${p}`);
+    }
+
+    const lanthZs = ELEMENTS.filter((e) => e.z >= 57 && e.z <= 71).map((e) => e.z);
+    const actZs = ELEMENTS.filter((e) => e.z >= 89 && e.z <= 103).map((e) => e.z);
+    addHeaderBtn(7, 4, "57–71", "tile placeholder clickable-ph", lanthZs, "Select Lanthanides (57–71)", "Lanthanides");
+    addHeaderBtn(8, 4, "89–103", "tile placeholder clickable-ph", actZs, "Select Actinides (89–103)", "Actinides");
+    addHeaderBtn(10, 4, "La–Lu", "fblock-label clickable-ph", lanthZs, "Select Lanthanides (57–71)", "Lanthanides");
+    addHeaderBtn(11, 4, "Ac–Lr", "fblock-label clickable-ph", actZs, "Select Actinides (89–103)", "Actinides");
 
     let isDraggingTiles = false;
     let dragAction = "add";
@@ -1260,7 +1501,8 @@
       state.inspectedZ = z;
       if (state.scopeMode === "bulk") {
         TILE_BY_Z[z]?.tile.classList.toggle("selected", dragAction === "add");
-        $("sel-badge").textContent = `Selected: ${state.selectedZs.length} (Bulk)`;
+        $("sel-badge").textContent = `Selected: ${state.selectedZs.length}`;
+        if ($("clear-btn")) $("clear-btn").disabled = state.selectedZs.length === 0;
         if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; renderAllPanes(); });
       } else {
         if (!dragRaf) dragRaf = requestAnimationFrame(() => { dragRaf = 0; renderPeriodicTable(); renderAllPanes(); });
@@ -1271,8 +1513,8 @@
       const tile = document.createElement("div");
       tile.className = "tile";
       tile.dataset.z = e.z;
-      tile.style.gridRow = e.row + 1;
-      tile.style.gridColumn = e.col + 1;
+      tile.style.gridRow = e.row + 2;
+      tile.style.gridColumn = e.col + 2;
       tile.innerHTML = `<span class="tile-z">${e.z}</span><span class="tile-sym">${e.symbol}</span><span class="tile-val"></span><div class="tile-ball hidden"></div>`;
       const ref = {
         z: e.z,
@@ -1306,6 +1548,16 @@
         dragAction = state.selectedZs.includes(e.z) ? "remove" : "add";
         applyDragToZ(e.z);
       });
+      tile.addEventListener("dblclick", (ev) => {
+        ev.preventDefault();
+        state.inspectedZ = e.z;
+        state.panelOpen = true;
+        state.activeTab = "inspector";
+        syncLayout();
+        renderPeriodicTable();
+        renderAllPanes();
+        persistSettings();
+      });
       tile.addEventListener("mouseenter", () => {
         onHoverElement(e.z);
         if (isDraggingTiles) applyDragToZ(e.z);
@@ -1319,20 +1571,36 @@
   }
 
   // ---- Top Bar & Dock Layout Sync ----
+  let lastParamPropKey = null;
   function renderParamControls(prop) {
     const host = $("param-controls");
-    if (!prop.params || !prop.params.length) { host.classList.add("hidden"); host.innerHTML = ""; return; }
+    if (!prop.params || !prop.params.length) {
+      host.classList.add("hidden");
+      host.innerHTML = "";
+      lastParamPropKey = null;
+      return;
+    }
     const pvals = getPropParams(prop);
     host.classList.remove("hidden");
+    if (lastParamPropKey !== prop.key) {
+      lastParamPropKey = prop.key;
+      host.classList.remove("param-pulse");
+      void host.offsetWidth;
+      host.classList.add("param-pulse");
+    }
     host.innerHTML = "";
     if (prop.param_kind === "temperature") {
       const curK = Math.max(0, Math.min(6000, Number(pvals.temp_k ?? 298)));
-      const isC = state.tempUnit === "C";
-      const minV = isC ? -273 : 0, maxV = isC ? 5727 : 6000;
-      const curDisp = isC ? Math.round(curK - 273.15) : curK;
-      const unitLbl = isC ? "°C" : "K";
-      const presets = isC ? [["-196°C", 77], ["25°C", 298], ["1200°C", 1473], ["2700°C", 2973]] : [["77K", 77], ["1500K", 1500], ["3000K", 3000]];
+      const minV = Math.round(tempFromK(0)), maxV = Math.round(tempFromK(6000));
+      const curDisp = Math.round(tempFromK(curK));
+      const unitLbl = tempUnitLabel();
+      const presets = state.tempUnit === "C"
+        ? [["-196°C", 77], ["25°C", 298], ["1200°C", 1473], ["2700°C", 2973]]
+        : (state.tempUnit === "F"
+          ? [["-321°F", 77], ["77°F", 298], ["2000°F", 1366], ["5000°F", 3033]]
+          : [["77K", 77], ["1500K", 1500], ["3000K", 3000]]);
       host.innerHTML = `
+        <span class="param-scope-tag">Options</span>
         <span class="param-label">T</span>
         <input id="temp-slider" class="temp-slider" type="range" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
         <input id="temp-num" class="input temp-num" type="number" min="${minV}" max="${maxV}" step="10" value="${curDisp}" />
@@ -1344,7 +1612,7 @@
         const clamped = Math.max(0, Math.min(6000, Math.round(Number(valK) || 0)));
         if (!state.propParams[prop.key]) state.propParams[prop.key] = {};
         state.propParams[prop.key].temp_k = String(clamped);
-        const disp = isC ? Math.round(clamped - 273.15) : clamped;
+        const disp = Math.round(tempFromK(clamped));
         const sl = $("temp-slider"), nm = $("temp-num");
         if (sl) sl.value = String(disp);
         if (nm) nm.value = String(disp);
@@ -1359,13 +1627,18 @@
           persistSettings();
         }
       };
-      const setDisp = (v, live = false) => setTK(isC ? Number(v) + 273.15 : Number(v), live);
+      const setDisp = (v, live = false) => setTK(tempToK(Number(v)), live);
       $("temp-slider").addEventListener("input", (ev) => setDisp(ev.target.value, true));
       $("temp-slider").addEventListener("change", (ev) => setDisp(ev.target.value, false));
       $("temp-num").addEventListener("change", (ev) => setDisp(ev.target.value, false));
       host.querySelectorAll("[data-tk]").forEach((b) => b.addEventListener("click", () => setTK(b.dataset.tk, false)));
       return;
     }
+    const scopeTag = document.createElement("span");
+    scopeTag.className = "param-scope-tag";
+    scopeTag.textContent = "Options";
+    host.appendChild(scopeTag);
+
     for (const pdef of prop.params) {
       const wrap = document.createElement("div");
       wrap.className = "param-item";
@@ -1394,15 +1667,35 @@
 
   function syncLayout() {
     const ws = $("workspace");
+    const isSide = state.dockPosition === "right" || state.dockPosition === "left";
     ws.classList.toggle("dock-bottom", state.dockPosition === "bottom");
     ws.classList.toggle("dock-right", state.dockPosition === "right");
+    ws.classList.toggle("dock-left", state.dockPosition === "left");
+    ws.classList.toggle("dock-side", isSide);
+
+    $("panel-area").classList.toggle("hidden", !state.panelOpen);
+    $("dock-splitter").classList.toggle("hidden", !state.panelOpen);
     $("panel-area").style.flexBasis = `${state.panelSize}px`;
     $("pane-1").classList.toggle("hidden", !state.splitOpen);
     $("pane-splitter").classList.toggle("hidden", !state.splitOpen);
     $("pane-0").style.flex = state.splitOpen ? `${state.splitRatio} 1 0` : "1 1 0";
     $("pane-1").style.flex = `${1 - state.splitRatio} 1 0`;
     $("split-toggle-btn").textContent = state.splitOpen ? "⊟" : "⊞";
-    $("dock-toggle-btn").textContent = state.dockPosition === "right" ? "⬓" : "◧";
+
+    const dockBtn = $("dock-toggle-btn");
+    if (dockBtn) {
+      dockBtn.textContent = state.dockPosition === "left" ? "◨" : (state.dockPosition === "right" ? "◧" : "⬓");
+      dockBtn.title = "Choose panel dock position (Left / Bottom / Right)";
+    }
+    document.querySelectorAll("#dock-popover .dock-opt-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.dock === state.dockPosition);
+    });
+
+    const ptBtn = $("panel-toggle-btn");
+    if (ptBtn) {
+      ptBtn.classList.toggle("active-flt", state.panelOpen);
+      ptBtn.title = state.panelOpen ? "Minimize panel (Ctrl+J)" : "Show Inspector & Plots panel (Ctrl+J)";
+    }
 
     const hasExplore = Boolean(PROP_TO_EXPLORE[currentProp().key]);
     document.querySelectorAll(".diag-avail-dot").forEach((d) => d.classList.toggle("hidden", !hasExplore));
@@ -1417,13 +1710,7 @@
     const isNum = prop.type === "numeric";
     const useColor = isNum && state.useColor;
     const useSize = isNum && state.useSize;
-    $("viz-mode-wrap").classList.toggle("disabled", !isNum);
-    $("size-shape-wrap").classList.toggle("disabled", !useSize);
-    $("cmap-wrap").classList.toggle("disabled", !useColor);
-    $("base-color-wrap").classList.toggle("disabled", !isNum || useColor);
     $("base-color-custom").classList.toggle("hidden", state.baseColorMode !== "custom");
-    $("log-wrap").classList.toggle("disabled", !isNum || (!useColor && !useSize));
-    $("range-wrap").classList.toggle("disabled", !useColor);
 
     if (isNum) {
       activeBounds(prop);
@@ -1432,20 +1719,6 @@
       cMax.step = String(autoColorMeta.step);
       cMin.placeholder = fmtNum(autoColorMeta.vmin, prop.decimals);
       cMax.placeholder = fmtNum(autoColorMeta.vmax, prop.decimals);
-    }
-
-    const vSum = $("visual-summary");
-    if (vSum) {
-      if (!isNum) vSum.textContent = "Discrete";
-      else {
-        const modeLbl = useColor && useSize ? `${state.colormap} + Size`
-          : (useColor ? state.colormap : (useSize ? `Size` : "Flat"));
-        const extras = [];
-        if (useColor && state.reverseCmap) extras.push("Rev");
-        if ((useColor || useSize) && state.logScale) extras.push("Log");
-        if (useColor && (state.colorMin !== "" || state.colorMax !== "")) extras.push("Range");
-        vSum.textContent = extras.length ? `${modeLbl} · ${extras.join(" · ")}` : modeLbl;
-      }
     }
 
     const isSingle = SINGLE_SELECT_PROPS.has(prop.key);
@@ -1462,12 +1735,29 @@
       state.scopeMode = "bulk";
     }
 
-    $("use-color-chk").checked = state.useColor;
-    $("use-size-chk").checked = state.useSize;
+    const qvBtn = $("quick-viz-btn");
+    if (qvBtn) {
+      qvBtn.disabled = !isNum;
+      const mode = (useColor && useSize) ? "both" : (useSize ? "balls" : "heatmap");
+      qvBtn.classList.toggle("active-flt", mode !== "heatmap");
+      if (mode === "both") {
+        qvBtn.textContent = "◉ Both";
+        qvBtn.title = "Display: Color + Size (click for Heatmap)";
+      } else if (mode === "balls") {
+        qvBtn.textContent = "● Balls";
+        qvBtn.title = "Display: Proportional Size (click for Color + Size)";
+      } else {
+        qvBtn.textContent = "■ Heatmap";
+        qvBtn.title = "Display: Heatmap (click for Proportional Size)";
+      }
+    }
     $("size-shape-select").value = state.sizeShape;
     $("base-color-select").value = state.baseColorMode;
     document.querySelectorAll("#scope-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.scope === state.scopeMode));
     document.querySelectorAll("#temp-unit-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.tunit === state.tempUnit));
+    document.querySelectorAll("#press-unit-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.punit === state.pressUnit));
+    document.querySelectorAll("#energy-unit-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.eunit === state.energyUnit));
+    document.querySelectorAll("#dist-unit-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.dunit === state.distUnit));
     $("reverse-cmap-chk").checked = state.reverseCmap;
     syncLayout();
   }
@@ -1476,6 +1766,17 @@
   const TILE_REFS = [];
   const TILE_BY_Z = {};
   let tempRaf = 0;
+  let kbdFocusActive = false;
+  let brushedZ = null;
+  const rankByZ = new Map();
+  let rankTotal = 0;
+
+  function brushTileZ(z) {
+    if (brushedZ === z) return;
+    if (brushedZ != null) TILE_BY_Z[brushedZ]?.tile.classList.remove("header-hover");
+    brushedZ = z;
+    if (z != null) TILE_BY_Z[z]?.tile.classList.add("header-hover");
+  }
 
   function renderPeriodicTable() {
     const prop = currentProp();
@@ -1488,24 +1789,32 @@
     const useBalls = isNum && state.useSize;
     const useColor = isNum && state.useColor;
     const shape = state.sizeShape;
+    const showInspectedRing = kbdFocusActive || (state.panelOpen && (state.activeTab === "inspector" || (state.splitOpen && state.splitTab === "inspector")));
     let availCount = 0;
+    const numericPairs = [];
 
-    $("sel-badge").textContent = `Selected: ${state.selectedZs.length} (${subActive ? "Subset" : "Bulk"})`;
+    $("sel-badge").textContent = `Selected: ${state.selectedZs.length}`;
+    if ($("clear-btn")) $("clear-btn").disabled = state.selectedZs.length === 0;
 
     for (let i = 0; i < TILE_REFS.length; i++) {
       const { z, elem: e, tile, valEl, ballEl } = TILE_REFS[i];
       const isSel = selSet.has(z);
       tile.classList.toggle("selected", isSel);
+      tile.classList.toggle("inspected", showInspectedRing && z === state.inspectedZ);
       tile.classList.toggle("ball-tile", useBalls);
 
       const raw = resolveValue(e, prop).value;
       const hasVal = raw != null && raw !== "";
-      if (hasVal) availCount++;
+      if (hasVal) {
+        availCount++;
+        if (isNum && typeof raw === "number" && Number.isFinite(raw)) numericPairs.push([z, raw]);
+      }
 
       if (subActive && !isSel) {
         ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-dim)";
         tile.style.color = "var(--tile-dim-fg)";
+        tile.dataset.norm = "";
         valEl.textContent = isSG ? (e.space_group_hm || "—") : (isNum ? fmtNum(raw, prop.decimals) : (raw || "—"));
         continue;
       }
@@ -1513,6 +1822,7 @@
         ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-empty)";
         tile.style.color = "var(--tile-empty-fg)";
+        tile.dataset.norm = "";
         valEl.textContent = "—";
         continue;
       }
@@ -1521,6 +1831,7 @@
         const bg = catColors[isSG ? e.crystal_system : String(raw)] || "#64748B";
         tile.style.background = bg;
         tile.style.color = contrastText(bg);
+        tile.dataset.norm = "";
         valEl.textContent = isSG ? e.space_group_hm : String(raw).slice(0, 7);
         continue;
       }
@@ -1531,8 +1842,10 @@
         ballEl.className = "tile-ball hidden";
         tile.style.background = "var(--tile-empty)";
         tile.style.color = "var(--tile-empty-fg)";
+        tile.dataset.norm = "";
         continue;
       }
+      tile.dataset.norm = String(t);
 
       if (!useBalls) {
         ballEl.className = "tile-ball hidden";
@@ -1550,7 +1863,7 @@
           ballEl.style.background = ballColor;
           ballEl.style.opacity = "0.70";
         } else {
-          const pct = Math.round(28 + 60 * Math.sqrt(t));
+          const pct = Math.round(26 + 52 * Math.sqrt(t));
           const extraCls = shape === "sphere" ? "" : (shape === "circle" ? " flat-ball" : ` shape-${shape}`);
           ballEl.className = `tile-ball${extraCls}`;
           ballEl.style.height = `${pct}%`;
@@ -1558,26 +1871,52 @@
           ballEl.style.background = shape === "sphere"
             ? `radial-gradient(circle at 32% 30%, rgba(255,255,255,0.58) 0%, ${ballColor} 45%, ${ballColor} 100%)`
             : ballColor;
-          ballEl.style.opacity = shape === "sphere" ? "0.88" : "0.76";
+          ballEl.style.opacity = shape === "sphere" ? "0.86" : "0.74";
         }
+      }
+    }
+
+    // Precompute O(1) rank lookup for tile hover tooltips
+    rankByZ.clear();
+    rankTotal = numericPairs.length;
+    if (rankTotal > 1) {
+      numericPairs.sort((a, b) => b[1] - a[1]);
+      let rank = 1;
+      for (let i = 0; i < numericPairs.length; i++) {
+        if (i > 0 && numericPairs[i][1] < numericPairs[i - 1][1]) rank = i + 1;
+        rankByZ.set(numericPairs[i][0], rank);
       }
     }
 
     // Legend
     const scope = subActive ? `Selected (${state.selectedZs.length})` : `All Elements (${availCount} with data)`;
     const u = propUnit(prop);
-    const unitTag = u ? ` (${u})` : "";
+    const isConvertibleUnit = ["K", "GPa", "eV", "eV/atom", "kJ/mol", "pm", "Å"].includes(prop.unit || "");
+    const unitTagHtml = u
+      ? (isConvertibleUnit
+          ? ` <button type="button" class="legend-unit-pill" id="legend-unit-btn" title="Click to switch unit">${esc(u)}</button>`
+          : ` (${esc(u)})`)
+      : "";
     const paramSub = activeParamSubtitle(prop);
+    const hasCustomRange = useColor && (state.colorMin !== "" || state.colorMax !== "");
     const scaleTag = (isNum && (useColor || useBalls) && state.logScale ? " · Log10" : "")
-      + (useColor && (state.colorMin !== "" || state.colorMax !== "") ? " · Custom Range" : "");
+      + (hasCustomRange ? " · Custom Range" : "");
 
-    let pillHtml = "";
-    if (isSG) pillHtml = `<span class="mode-pill discrete">Discrete · By Crystal System</span>`;
-    else if (!isNum) pillHtml = `<span class="mode-pill discrete">Discrete</span>`;
-    else if (useBalls && !useColor) pillHtml = `<span class="mode-pill">Size · ${esc(state.sizeShape)}</span>`;
-    else if (useBalls && useColor) pillHtml = `<span class="mode-pill">Color + Size</span>`;
+    const EXPLORE_LABELS = {
+      pourbaix: "Pourbaix Diagram",
+      pt: "P–T Phase",
+      vapor: "Vapor Pressure",
+      debye: "Debye Cv(T)",
+      ie: "IE Shell-Jump",
+      alloy: "Alloy / Phase",
+    };
+    const exploreKind = PROP_TO_EXPLORE[prop.key];
+    const explorePill = exploreKind
+      ? `<button type="button" class="explore-pill" id="legend-explore-btn" title="Open interactive ${esc(EXPLORE_LABELS[exploreKind] || "Explore")} model">Explore: ${esc(EXPLORE_LABELS[exploreKind] || "Model")} →</button>`
+      : "";
 
     let bodyHtml = "";
+    let isColorbar = false;
     if (!isNum) {
       bodyHtml = `<div class="cat-legend">${Object.entries(catColors).map(([cat, col]) =>
         `<span class="cat-swatch" data-cat="${esc(cat)}" title="Click to select all ${esc(cat)} elements"><span class="cat-dot" style="background:${col}"></span>${esc(cat)}</span>`
@@ -1601,21 +1940,169 @@
       const lbl = state.baseColorMode === "block" ? "Colored by Orbital Block" : (state.baseColorMode === "series" ? "Colored by Element Series" : "Uniform Base Color");
       bodyHtml = `<div style="color:var(--text-muted);font-size:11px">${lbl} (Colormap &amp; Size off)</div>`;
     } else {
+      isColorbar = true;
       const grad = Array.from({ length: 16 }, (_, i) => `${interpolateCmap(state.colormap, i / 15)} ${(i / 15 * 100).toFixed(1)}%`).join(", ");
       const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => `<span>${fmtNum(interpScale(vmin, vmax, f, state.logScale), prop.decimals)}</span>`).join("");
-      bodyHtml = `<div class="colorbar-wrap"><div class="colorbar" style="background:linear-gradient(90deg, ${grad})"></div><div class="colorbar-ticks">${ticks}</div></div>`;
+      bodyHtml = `
+        <div class="colorbar-wrap">
+          <div class="colorbar-track" title="Hover to highlight elements · Drag ends to clip range · Double-click to reset">
+            <div class="colorbar" style="background:linear-gradient(90deg, ${grad})"></div>
+            <div class="colorbar-cursor hidden"></div>
+            <div class="colorbar-readout hidden"></div>
+            <div class="cbar-handle cbar-min" data-handle="min" title="Drag to set minimum color bound"></div>
+            <div class="cbar-handle cbar-max" data-handle="max" title="Drag to set maximum color bound"></div>
+          </div>
+          <div class="colorbar-ticks">${ticks}</div>
+        </div>`;
     }
 
     const leg = $("ptable-legend");
-    leg.innerHTML = `<div class="legend-header">${esc(prop.short)}${esc(unitTag)}${esc(paramSub)} — ${esc(scope)}${scaleTag} ${pillHtml}</div>${bodyHtml}`;
+    leg.innerHTML = `<div class="legend-header"><span class="legend-title">${esc(prop.short)}${unitTagHtml}${esc(paramSub)} — ${esc(scope)}${scaleTag}</span>${explorePill}</div>${bodyHtml}`;
+    const unitBtn = $("legend-unit-btn");
+    if (unitBtn) {
+      unitBtn.addEventListener("click", () => {
+        const bu = prop.unit;
+        if (bu === "K") {
+          const order = ["K", "C", "F"];
+          state.tempUnit = order[(order.indexOf(state.tempUnit) + 1) % order.length];
+          onUnitChange(["K"]);
+        } else if (bu === "GPa") {
+          const order = ["GPa", "MPa", "kbar", "Mpsi"];
+          state.pressUnit = order[(order.indexOf(state.pressUnit) + 1) % order.length];
+          onUnitChange(["GPa"]);
+        } else if (bu === "eV" || bu === "eV/atom" || bu === "kJ/mol") {
+          const cur = state.energyUnit === "auto" ? (bu === "kJ/mol" ? "kJ/mol" : "eV") : state.energyUnit;
+          const order = ["eV", "kJ/mol", "kcal/mol"];
+          state.energyUnit = order[(order.indexOf(cur) + 1) % order.length];
+          onUnitChange(["eV", "eV/atom", "kJ/mol"]);
+        } else if (bu === "pm" || bu === "Å") {
+          const cur = state.distUnit === "auto" ? (bu === "Å" ? "A" : "pm") : state.distUnit;
+          const order = ["pm", "A", "nm"];
+          state.distUnit = order[(order.indexOf(cur) + 1) % order.length];
+          onUnitChange(["pm", "Å"]);
+        }
+      });
+    }
+    const expBtn = $("legend-explore-btn");
+    if (expBtn) {
+      expBtn.addEventListener("click", () => {
+        state.panelOpen = true;
+        if (state.splitOpen && state.activeTab !== "explore") state.splitTab = "explore";
+        else state.activeTab = "explore";
+        syncLayout();
+        renderAllPanes();
+        persistSettings();
+      });
+    }
+    if (isColorbar) {
+      const track = leg.querySelector(".colorbar-track");
+      const cursor = leg.querySelector(".colorbar-cursor");
+      const readout = leg.querySelector(".colorbar-readout");
+      const grid = $("ptable-grid");
+      const clearCbarHighlight = () => {
+        cursor.classList.add("hidden");
+        readout.classList.add("hidden");
+        grid.classList.remove("cbar-hovering");
+        for (let i = 0; i < TILE_REFS.length; i++) TILE_REFS[i].tile.classList.remove("cbar-match");
+      };
+      let draggingHandle = null;
+      let cachedTrackRect = null;
+      let cbarRaf = 0;
+      let cbarClientX = 0;
+      track.addEventListener("mouseenter", () => { cachedTrackRect = track.getBoundingClientRect(); });
+      const applyCbarHover = () => {
+        cbarRaf = 0;
+        if (draggingHandle) return;
+        const r = cachedTrackRect || track.getBoundingClientRect();
+        const f = Math.max(0, Math.min(1, (cbarClientX - r.left) / (r.width || 1)));
+        const val = interpScale(vmin, vmax, f, state.logScale);
+        cursor.style.left = `${(f * 100).toFixed(2)}%`;
+        cursor.classList.remove("hidden");
+        readout.style.left = `${(f * 100).toFixed(2)}%`;
+        readout.textContent = `${fmtNum(val, prop.decimals)}${u ? " " + u : ""}`;
+        readout.classList.remove("hidden");
+        grid.classList.add("cbar-hovering");
+        for (let i = 0; i < TILE_REFS.length; i++) {
+          const ns = TILE_REFS[i].tile.dataset.norm;
+          const match = ns !== "" && Math.abs(Number(ns) - f) <= 0.065;
+          TILE_REFS[i].tile.classList.toggle("cbar-match", match);
+        }
+      };
+      track.addEventListener("mousemove", (ev) => {
+        if (draggingHandle) return;
+        cbarClientX = ev.clientX;
+        if (!cbarRaf) cbarRaf = requestAnimationFrame(applyCbarHover);
+      });
+      track.addEventListener("mouseleave", () => {
+        cachedTrackRect = null;
+        if (cbarRaf) { cancelAnimationFrame(cbarRaf); cbarRaf = 0; }
+        if (!draggingHandle) clearCbarHighlight();
+      });
+      track.addEventListener("dblclick", () => {
+        if (state.colorMin === "" && state.colorMax === "") return;
+        state.colorMin = state.colorMax = "";
+        if ($("color-min")) $("color-min").value = "";
+        if ($("color-max")) $("color-max").value = "";
+        renderAll();
+        setStatus("Color range reset to automatic.");
+      });
+      track.querySelectorAll(".cbar-handle").forEach((h) => {
+        h.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          draggingHandle = h.dataset.handle;
+          clearCbarHighlight();
+          const startMin = vmin;
+          const startMax = vmax;
+          const onMove = (me) => {
+            const r = track.getBoundingClientRect();
+            const f = Math.max(0, Math.min(1, (me.clientX - r.left) / (r.width || 1)));
+            const v = interpScale(startMin, startMax, f, state.logScale);
+            const rounded = Number(v.toPrecision(4));
+            if (draggingHandle === "min" && v < startMax) {
+              h.style.left = `${(f * 100).toFixed(1)}%`;
+              readout.style.left = `${(f * 100).toFixed(1)}%`;
+              readout.textContent = `Min: ${fmtNum(rounded, prop.decimals)}`;
+              readout.classList.remove("hidden");
+              state.colorMin = String(rounded);
+              if ($("color-min")) $("color-min").value = state.colorMin;
+            } else if (draggingHandle === "max" && v > startMin) {
+              h.style.left = `${(f * 100).toFixed(1)}%`;
+              readout.style.left = `${(f * 100).toFixed(1)}%`;
+              readout.textContent = `Max: ${fmtNum(rounded, prop.decimals)}`;
+              readout.classList.remove("hidden");
+              state.colorMax = String(rounded);
+              if ($("color-max")) $("color-max").value = state.colorMax;
+            }
+          };
+          const onUp = () => {
+            document.removeEventListener("mousemove", onMove);
+            document.removeEventListener("mouseup", onUp);
+            draggingHandle = null;
+            renderAll();
+          };
+          document.addEventListener("mousemove", onMove);
+          document.addEventListener("mouseup", onUp);
+        });
+      });
+    }
     leg.querySelectorAll(".cat-swatch").forEach((sw) => {
-      sw.addEventListener("click", () => {
+      sw.addEventListener("click", (ev) => {
         const cat = sw.dataset.cat;
-        state.selectedZs = ELEMENTS.filter((e) => {
+        const matchZs = ELEMENTS.filter((e) => {
           if (prop.type === "space_group") return String(e.crystal_system) === cat;
           return String(resolveValue(e, prop).value) === cat;
         }).map((e) => e.z);
-        if (state.selectedZs.length) { state.inspectedZ = state.selectedZs[0]; state.scopeMode = "subset"; }
+        if (ev.shiftKey && !SINGLE_SELECT_PROPS.has(prop.key)) {
+          const cur = new Set(state.selectedZs);
+          const allIn = matchZs.every((z) => cur.has(z));
+          if (allIn) matchZs.forEach((z) => cur.delete(z));
+          else matchZs.forEach((z) => cur.add(z));
+          state.selectedZs = [...cur];
+        } else {
+          state.selectedZs = matchZs;
+        }
+        if (state.selectedZs.length) state.inspectedZ = state.selectedZs[0];
         renderAll();
         persistSettings();
       });
@@ -1626,6 +2113,10 @@
   function renderPane(paneIdx, tab) {
     const tb = $(`pane-toolbar-${paneIdx}`);
     const body = $(`pane-body-${paneIdx}`);
+    if (body._diagRO) {
+      body._diagRO.disconnect();
+      body._diagRO = null;
+    }
     tb.innerHTML = "";
     body.innerHTML = "";
 
@@ -1635,12 +2126,24 @@
     else if (tab === "explore") renderExplorePane(tb, body);
   }
 
-  // 1. Inspector Pane (with Classic Element Hero Summary Tile)
+  // 1. Inspector Pane (Pinned to clicked/focused element, clickable rows + inline range sparkbars)
+  const propRangeCache = new Map();
+  function getPropGlobalBounds(p) {
+    if (p.type !== "numeric") return null;
+    const cacheKey = `${p.key}|${JSON.stringify(getPropParams(p))}|${state.tempUnit}|${state.pressUnit}|${state.energyUnit}|${state.distUnit}`;
+    if (propRangeCache.has(cacheKey)) return propRangeCache.get(cacheKey);
+    const nums = ELEMENTS.map((el) => resolveValue(el, p).value).filter((v) => typeof v === "number" && Number.isFinite(v));
+    const bounds = nums.length >= 2 ? [Math.min(...nums), Math.max(...nums)] : null;
+    propRangeCache.set(cacheKey, bounds);
+    return bounds;
+  }
+
   function renderInspectorPane(tb, body) {
-    const z = state.hoveredZ || state.inspectedZ;
+    const z = state.inspectedZ;
     const e = BY_Z[z] || BY_Z[26];
     tb.innerHTML = `
       <span class="card-title">${esc(e.name)} (${e.symbol}, Z = ${e.z})</span>
+      <span class="insp-hint">Click any property to visualize</span>
       <div class="spacer"></div>
       <input type="text" class="input small insp-filter-input" placeholder="Filter properties..." value="${esc(state.inspFilter)}" />
     `;
@@ -1648,21 +2151,33 @@
       const filt = state.inspFilter.trim().toLowerCase();
       const rows = [];
       for (const p of PROPERTIES) {
-        if (filt && !p.short.toLowerCase().includes(filt) && !p.group.toLowerCase().includes(filt) && !p.key.toLowerCase().includes(filt)) continue;
+        const searchKey = `${p.group} ${p.short} ${p.key}`.toLowerCase();
+        const hidden = filt && !searchKey.includes(filt);
         const res = resolveValue(e, p);
         let vstr = fmtNum(res.value, p.decimals);
         const pu = propUnit(p);
         if (pu && res.value != null && res.value !== "") vstr += ` ${pu}`;
         if (res.meta && res.value != null) vstr += ` [${res.meta}]`;
         const desc = PROP_DESCRIPTIONS[p.key] || p.label;
-        rows.push(`<tr title="${esc(desc)}"><td>${esc(p.group)}</td><td>${esc(p.short + activeParamSubtitle(p))}</td><td class="num">${esc(vstr)}</td></tr>`);
+        const isActive = p.key === state.property;
+        let sparkHtml = "";
+        if (p.type === "numeric" && typeof res.value === "number" && Number.isFinite(res.value)) {
+          const b = getPropGlobalBounds(p);
+          if (b && b[1] > b[0]) {
+            const pct = Math.max(2, Math.min(100, Math.round(((res.value - b[0]) / (b[1] - b[0])) * 100)));
+            sparkHtml = `<div class="insp-spark" aria-hidden="true"><div class="insp-spark-fill" style="width:${pct}%"></div></div>`;
+          }
+        }
+        rows.push(`<tr class="insp-prop-row${isActive ? " active-prop-row" : ""}${hidden ? " hidden" : ""}" data-prop="${esc(p.key)}" data-search="${esc(searchKey)}" title="${esc(desc)} — Click to visualize on periodic table"><td>${esc(p.group)}</td><td>${esc(p.short + activeParamSubtitle(p))}</td><td class="num"><div class="insp-val-cell"><span>${esc(vstr)}</span>${sparkHtml}</div></td></tr>`);
       }
       return rows.join("");
     };
     tb.querySelector(".insp-filter-input").addEventListener("input", (ev) => {
       state.inspFilter = ev.target.value;
-      const tbody = body.querySelector("tbody");
-      if (tbody) tbody.innerHTML = buildRowsHtml();
+      const filt = state.inspFilter.trim().toLowerCase();
+      body.querySelectorAll(".insp-prop-row").forEach((tr) => {
+        tr.classList.toggle("hidden", Boolean(filt) && !tr.dataset.search.includes(filt));
+      });
     });
     tb.appendChild(createExportButton(() => {
       const jsonStr = JSON.stringify(e, null, 2);
@@ -1729,6 +2244,10 @@
           </table>
         </div>
       </div>`;
+    body.querySelector("tbody")?.addEventListener("click", (ev) => {
+      const tr = ev.target.closest?.(".insp-prop-row");
+      if (tr?.dataset.prop) jumpToProperty(tr.dataset.prop);
+    });
   }
 
   // 2. Consolidated Plots Pane (Dropdown: Bar, X vs Y, Periodic Trend, Histogram, Box Plot)
@@ -1837,8 +2356,11 @@
       }).join("");
     }
     wrap.querySelectorAll(".bar-row").forEach((row) => {
+      const rz = Number(row.dataset.z);
+      row.addEventListener("mouseenter", () => brushTileZ(rz));
+      row.addEventListener("mouseleave", () => brushTileZ(null));
       row.addEventListener("click", () => {
-        state.inspectedZ = Number(row.dataset.z);
+        state.inspectedZ = rz;
         renderAllPanes();
       });
     });
@@ -1930,10 +2452,15 @@
       else { state.tableSortCol = k; state.tableSortAsc = true; }
       renderAllPanes();
     }));
-    scroll.querySelectorAll("tbody tr[data-z]").forEach((tr) => tr.addEventListener("click", () => {
-      state.inspectedZ = Number(tr.dataset.z);
-      renderAllPanes();
-    }));
+    scroll.querySelectorAll("tbody tr[data-z]").forEach((tr) => {
+      const rz = Number(tr.dataset.z);
+      tr.addEventListener("mouseenter", () => brushTileZ(rz));
+      tr.addEventListener("mouseleave", () => brushTileZ(null));
+      tr.addEventListener("click", () => {
+        state.inspectedZ = rz;
+        renderAllPanes();
+      });
+    });
     scroll.querySelectorAll(".row-del-btn").forEach((btn) => btn.addEventListener("click", (ev) => {
       ev.stopPropagation();
       removeSelectedElement(Number(btn.dataset.rm));
@@ -1977,34 +2504,19 @@
       return;
     }
     const numProps = PROPERTIES.filter((p) => p.type === "numeric");
-    const numGroups = [...new Set(numProps.map((p) => p.group))];
-    if (state.scatterYCat !== "All" && !numGroups.includes(state.scatterYCat)) {
-      state.scatterYCat = "All";
+    if (!numProps.some((p) => p.key === state.scatterY)) {
+      state.scatterY = (numProps.find((p) => p.key !== px.key) || numProps[0]).key;
     }
-    const yList = state.scatterYCat === "All" ? numProps : numProps.filter((p) => p.group === state.scatterYCat);
-    if (!yList.some((p) => p.key === state.scatterY)) {
-      state.scatterY = (yList.find((p) => p.key !== px.key) || yList[0]).key;
-    }
-    const catOpts = `<option value="All"${state.scatterYCat === "All" ? " selected" : ""}>All Categories</option>` +
-      numGroups.map((g) => `<option value="${esc(g)}"${g === state.scatterYCat ? " selected" : ""}>${esc(g.replace(/\s*&\s*/g, " / "))}</option>`).join("");
-    const propOpts = yList.map((p) => `<option value="${p.key}"${p.key === state.scatterY ? " selected" : ""}>${esc(p.short)}</option>`).join("");
+    const propOpts = buildGroupedPropOptionsHtml(numProps, state.scatterY);
 
     tb.innerHTML = `
       ${prefixHtml}
       <span class="param-label">Y</span>
-      <select class="select param-select sc-y-cat" aria-label="Y Category">${catOpts}</select>
       <select class="select param-select sc-y" aria-label="Y Property">${propOpts}</select>
       <div class="spacer"></div>
     `;
 
     const rerender = () => { renderAllPanes(); persistSettings(); };
-    tb.querySelector(".sc-y-cat").addEventListener("change", (ev) => {
-      state.scatterYCat = ev.target.value;
-      const nextList = state.scatterYCat === "All" ? numProps : numProps.filter((p) => p.group === state.scatterYCat);
-      if (nextList.length && !nextList.some((p) => p.key === state.scatterY)) state.scatterY = nextList[0].key;
-      state.plotAxes = defaultPlotAxes();
-      rerender();
-    });
     tb.querySelector(".sc-y").addEventListener("change", (ev) => { state.scatterY = ev.target.value; state.plotAxes = defaultPlotAxes(); rerender(); });
 
     tb.appendChild(createSettingsPopover({
@@ -2100,11 +2612,12 @@
     };
 
     mountDiagramCanvas(tb, body, {
-      renderSvg: (w, h) => D.renderScatter(ELEMENTS, new Set(state.selectedZs), px, py, resolveValue, scOpts, w, h),
+      renderSvg: (w, h) => D.renderScatter(ELEMENTS, new Set(state.selectedZs), px, py, resolveValue, { ...scOpts, ...state.plotAxes }, w, h),
       title: `Export Plot: ${px.short} vs ${py.short}`,
       expandTitle: `X vs Y: ${px.short} vs ${py.short}`,
       baseName: `litept_${px.key}_vs_${py.key}`,
       exportTip: "Export scatter plot",
+      zoomable: { hasX: true, hasY: true },
     });
   }
 
@@ -2130,11 +2643,12 @@
     const trendColor = makeScatterColorResolver("property");
     const opts = { logY: state.trendLogY, showLines: state.trendLines, showPeriods: state.trendPeriods, getColor: trendColor, ...state.plotAxes, unit: propUnit(prop) };
     mountDiagramCanvas(tb, body, {
-      renderSvg: (w, h) => D.renderPeriodicTrend(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
+      renderSvg: (w, h) => D.renderPeriodicTrend(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, { ...opts, ...state.plotAxes }, w, h),
       title: `Export Periodic Trend: ${prop.short}`,
       expandTitle: `Periodic Trend: ${prop.short} vs Z`,
       baseName: `litept_trend_${prop.key}`,
       exportTip: "Export periodic trend",
+      zoomable: { hasX: true, hasY: true },
     });
   }
 
@@ -2159,11 +2673,12 @@
 
     const opts = { bins: state.histBins, logX: state.histLogX, ...state.plotAxes, unit: propUnit(prop) };
     mountDiagramCanvas(tb, body, {
-      renderSvg: (w, h) => D.renderHistogram(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
+      renderSvg: (w, h) => D.renderHistogram(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, { ...opts, ...state.plotAxes }, w, h),
       title: `Export Histogram: ${prop.short}`,
       expandTitle: `Distribution: ${prop.short}`,
       baseName: `litept_hist_${prop.key}`,
       exportTip: "Export histogram",
+      zoomable: { hasX: true, hasY: true },
     });
   }
 
@@ -2197,11 +2712,12 @@
 
     const opts = { groupBy: state.boxGroupBy, logY: state.boxLogY, showPoints: state.boxShowPoints, ...state.plotAxes, unit: propUnit(prop) };
     mountDiagramCanvas(tb, body, {
-      renderSvg: (w, h) => D.renderGroupBoxPlot(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, opts, w, h),
+      renderSvg: (w, h) => D.renderGroupBoxPlot(ELEMENTS, new Set(state.selectedZs), prop, resolveValue, { ...opts, ...state.plotAxes }, w, h),
       title: `Export Box Plot: ${prop.short}`,
       expandTitle: `Box Plot: ${prop.short}`,
       baseName: `litept_box_${prop.key}`,
       exportTip: "Export box plot",
+      zoomable: { hasX: false, hasY: true },
     });
   }
 
@@ -2323,8 +2839,13 @@
   }
 
   function renderAllPanes() {
-    renderPane(0, state.activeTab);
-    if (state.splitOpen) renderPane(1, state.splitTab);
+    if (state.panelOpen) {
+      renderPane(0, state.activeTab);
+      if (state.splitOpen) renderPane(1, state.splitTab);
+    }
+    if (expandedModalTab && !$("diag-modal")?.classList.contains("hidden")) {
+      renderExpandedDiagModal();
+    }
   }
 
   function renderAll() {
@@ -2333,13 +2854,28 @@
     renderAllPanes();
   }
 
-  // ---- Modals (Expanded Diagram, Table Columns, Context-Aware Sources) ----
-  function openDiagModal(title, svgHtml) {
-    $("diag-modal-title").textContent = title;
+  // ---- Modals (Expanded Interactive Diagram, Table Columns, Context-Aware Sources) ----
+  let expandedModalTab = null;
+
+  function renderExpandedDiagModal() {
+    const modalTb = $("diag-modal-toolbar");
     const modalBody = $("diag-modal-body");
-    modalBody.innerHTML = svgHtml;
-    window.LitePTDiagrams?.attachInteractivity(modalBody, toggleSelectElement);
+    if (!modalTb || !modalBody) return;
+    if (modalBody._diagRO) {
+      modalBody._diagRO.disconnect();
+      modalBody._diagRO = null;
+    }
+    modalTb.innerHTML = "";
+    modalBody.innerHTML = "";
+    if (expandedModalTab === "explore") renderExplorePane(modalTb, modalBody);
+    else renderPlotsPane(modalTb, modalBody);
+  }
+
+  function openDiagModal(title, sourceTab = "plots") {
+    expandedModalTab = sourceTab === "explore" ? "explore" : "plots";
+    $("diag-modal-title").textContent = title;
     $("diag-modal").classList.remove("hidden");
+    renderExpandedDiagModal();
   }
 
   function openColsModal() {
@@ -2422,24 +2958,49 @@
   }
 
   // ---- Interactions & Events ----
-  let hoverRaf = 0;
-  function refreshInspectorPanes() {
-    if (state.activeTab === "inspector") renderPane(0, "inspector");
-    if (state.splitOpen && state.splitTab === "inspector") renderPane(1, "inspector");
-  }
-
   function onHoverElement(z) {
     state.hoveredZ = z;
-    if (z != null) {
-      const e = BY_Z[z];
-      const prop = currentProp();
-      const res = resolveValue(e, prop);
-      const u = propUnit(prop);
-      const vstr = fmtNum(res.value, prop.decimals) + (u && res.value != null ? ` ${u}` : "") + (res.meta && res.value != null ? ` [${res.meta}]` : "");
-      setStatus(`Z=${z} ${e.symbol} (${e.name}) · ${e.category || ""} · ${prop.short}: ${vstr}${e.space_group ? ` · ${e.space_group}` : ""}`);
+    const tip = $("tile-tooltip");
+    if (z == null) {
+      if (tip) tip.classList.add("hidden");
+      return;
     }
-    if (state.activeTab === "inspector" || (state.splitOpen && state.splitTab === "inspector")) {
-      if (!hoverRaf) hoverRaf = requestAnimationFrame(() => { hoverRaf = 0; refreshInspectorPanes(); });
+    const e = BY_Z[z];
+    const prop = currentProp();
+    const res = resolveValue(e, prop);
+    const u = propUnit(prop);
+    const vstr = fmtNum(res.value, prop.decimals) + (u && res.value != null ? ` ${u}` : "") + (res.meta && res.value != null ? ` [${res.meta}]` : "");
+    setStatus(`Z=${z} ${e.symbol} (${e.name}) · ${e.category || ""} · ${prop.short}: ${vstr}${e.space_group ? ` · ${e.space_group}` : ""}`);
+
+    if (tip && TILE_BY_Z[z]) {
+      const rk = rankByZ.get(z);
+      const rankHtml = (prop.type === "numeric" && rk != null && rankTotal > 1)
+        ? `<span class="tt-rank">#${rk} / ${rankTotal}</span>`
+        : "";
+      const seriesCol = SERIES_COLOR[e.category] || "var(--accent)";
+      tip.innerHTML = `
+        <div class="tt-head">
+          <span class="tt-dot" style="background:${seriesCol}"></span>
+          <strong>${esc(e.symbol)}</strong>
+          <span class="tt-name">${esc(e.name)}</span>
+          <span class="tt-z">Z=${e.z}</span>
+        </div>
+        <div class="tt-series">${esc(e.category || "")}</div>
+        <div class="tt-val-row">
+          <span class="tt-prop">${esc(prop.short)}:</span>
+          <strong class="tt-val">${esc(vstr)}</strong>
+          ${rankHtml}
+        </div>`;
+      tip.classList.remove("hidden");
+      const r = TILE_BY_Z[z].tile.getBoundingClientRect();
+      const tw = tip.offsetWidth || 210;
+      const th = tip.offsetHeight || 72;
+      let left = r.left + r.width / 2 - tw / 2;
+      left = Math.max(8, Math.min(window.innerWidth - tw - 8, left));
+      let top = r.top - th - 8;
+      if (top < 8) top = r.bottom + 8;
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
     }
   }
 
@@ -2508,6 +3069,8 @@
       const wsRect = $("workspace").getBoundingClientRect();
       if (state.dockPosition === "bottom") {
         state.panelSize = Math.max(180, Math.min(wsRect.height - 220, Math.round(wsRect.bottom - ev.clientY)));
+      } else if (state.dockPosition === "left") {
+        state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(ev.clientX - wsRect.left)));
       } else {
         state.panelSize = Math.max(280, Math.min(wsRect.width - 360, Math.round(wsRect.right - ev.clientX)));
       }
@@ -2573,9 +3136,8 @@
   });
 
   $("theme-select").addEventListener("change", () => { state.themeMode = $("theme-select").value; applyTheme(); persistSettings(); });
-  document.querySelectorAll("#temp-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
-    state.tempUnit = b.dataset.tunit === "C" ? "C" : "K";
-    if (currentProp().unit === "K") {
+  const onUnitChange = (affectedUnits) => {
+    if (affectedUnits.includes(currentProp().unit)) {
       state.colorMin = state.colorMax = "";
       state.fltValMin = state.fltValMax = "";
       if ($("color-min")) $("color-min").value = "";
@@ -2588,10 +3150,50 @@
     updateValueFilterUI();
     renderAll();
     persistSettings();
+  };
+
+  document.querySelectorAll("#temp-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.tempUnit = ["K", "C", "F"].includes(b.dataset.tunit) ? b.dataset.tunit : "K";
+    onUnitChange(["K"]);
+  }));
+  document.querySelectorAll("#press-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.pressUnit = ["GPa", "MPa", "kbar", "Mpsi"].includes(b.dataset.punit) ? b.dataset.punit : "GPa";
+    onUnitChange(["GPa"]);
+  }));
+  document.querySelectorAll("#energy-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.energyUnit = ["auto", "eV", "kJ/mol", "kcal/mol"].includes(b.dataset.eunit) ? b.dataset.eunit : "auto";
+    onUnitChange(["eV", "eV/atom", "kJ/mol"]);
+  }));
+  document.querySelectorAll("#dist-unit-group .seg-btn").forEach((b) => b.addEventListener("click", () => {
+    state.distUnit = ["auto", "pm", "A", "nm"].includes(b.dataset.dunit) ? b.dataset.dunit : "auto";
+    onUnitChange(["pm", "Å"]);
   }));
 
-  $("use-color-chk").addEventListener("change", () => { state.useColor = $("use-color-chk").checked; renderAll(); persistSettings(); });
-  $("use-size-chk").addEventListener("change", () => { state.useSize = $("use-size-chk").checked; renderAll(); persistSettings(); });
+  $("quick-viz-btn")?.addEventListener("click", () => {
+    if (currentProp().type !== "numeric") return;
+    if (state.useColor && !state.useSize) {
+      // Heatmap -> Balls
+      state.useColor = false;
+      state.useSize = true;
+    } else if (!state.useColor && state.useSize) {
+      // Balls -> Both (Color + Size)
+      state.useColor = true;
+      state.useSize = true;
+    } else {
+      // Both (or neither) -> Heatmap
+      state.useColor = true;
+      state.useSize = false;
+    }
+    renderAll();
+    persistSettings();
+  });
+  $("quick-theme-btn")?.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    state.themeMode = isDark ? "light" : "dark";
+    if ($("theme-select")) $("theme-select").value = state.themeMode;
+    applyTheme();
+    persistSettings();
+  });
   $("size-shape-select").addEventListener("change", () => { state.sizeShape = $("size-shape-select").value; renderAll(); persistSettings(); });
   $("base-color-select").addEventListener("change", () => { state.baseColorMode = $("base-color-select").value; renderAll(); persistSettings(); });
   $("base-color-custom").addEventListener("input", () => { state.baseColorCustom = $("base-color-custom").value; renderAll(); persistSettings(); });
@@ -2626,6 +3228,7 @@
 
   $("clear-btn").addEventListener("click", () => {
     state.selectedZs = [];
+    kbdFocusActive = false;
     state.fltPeriod = state.fltGroup = state.fltBlock = state.fltSeries = "";
     state.fltValMin = state.fltValMax = state.fltValCat = "";
     if ($("flt-val-min")) $("flt-val-min").value = "";
@@ -2666,28 +3269,180 @@
     }, { passive: false });
   }
 
+  let recordingShortcutId = null;
+
+  function eventToShortcut(ev) {
+    const k = ev.key;
+    if (!k || k === "Control" || k === "Shift" || k === "Alt" || k === "Meta") return null;
+    const mods = [];
+    if (ev.ctrlKey || ev.metaKey) mods.push("Ctrl");
+    if (ev.altKey) mods.push("Alt");
+    // Only include Shift for multi-char keys or letters with modifiers; keep literal symbols like "?" or "/"
+    const isLetter = /^[a-zA-Z]$/.test(k);
+    if (ev.shiftKey && (mods.length > 0 || k.length > 1)) mods.push("Shift");
+    const keyPart = isLetter ? k.toUpperCase() : (k === " " ? "Space" : k);
+    return mods.length ? `${mods.join("+")}+${keyPart}` : keyPart;
+  }
+
+  function syncShortcutHints() {
+    const sc = state.shortcuts;
+    const kbd = document.querySelector(".omni-kbd");
+    if (kbd) kbd.textContent = sc.search || "/";
+    const bar = $("status-shortcuts-btn");
+    if (bar) {
+      bar.textContent = `Click / Drag: Select · ${sc.search} Search · ${sc.togglePanel} Panel · ${sc.openShortcuts} Shortcuts`;
+    }
+    const ptBtn = $("panel-toggle-btn");
+    if (ptBtn) {
+      ptBtn.title = state.panelOpen ? `Minimize panel (${sc.togglePanel})` : `Show Inspector & Plots panel (${sc.togglePanel})`;
+    }
+  }
+
+  function renderShortcutRows(host) {
+    if (!host) return;
+    host.innerHTML = SHORTCUT_DEFS.map((d) => {
+      const isRec = recordingShortcutId === d.id;
+      const cur = state.shortcuts[d.id] || DEFAULT_SHORTCUTS[d.id];
+      return `<div class="sc-row">
+        <div><div class="sc-desc">${esc(d.label)}</div><div class="sc-sub">${esc(d.note)}</div></div>
+        <button type="button" class="sc-key-btn${isRec ? " recording" : ""}" data-sc-id="${d.id}" title="Click and press a new key combination">${isRec ? "Press key…" : esc(cur)}</button>
+      </div>`;
+    }).join("");
+    host.querySelectorAll(".sc-key-btn").forEach((btn) => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        recordingShortcutId = recordingShortcutId === btn.dataset.scId ? null : btn.dataset.scId;
+        renderShortcutsModal();
+      });
+    });
+  }
+
+  function renderShortcutsModal() {
+    renderShortcutRows($("shortcuts-pop-list"));
+    const host = $("shortcuts-body");
+    if (!host) return;
+    host.innerHTML = `
+      <div>
+        <div class="sc-section-title">Customizable Shortcuts</div>
+        <div class="sc-list" id="shortcuts-modal-list"></div>
+      </div>
+      <div>
+        <div class="sc-section-title">Navigation &amp; Mouse Gestures</div>
+        <div class="sc-list">
+          ${STATIC_GESTURES.map(([k, desc]) => `<div class="sc-row"><span class="sc-desc">${esc(desc)}</span><kbd class="sc-kbd-static">${esc(k)}</kbd></div>`).join("")}
+        </div>
+      </div>`;
+    renderShortcutRows($("shortcuts-modal-list"));
+  }
+
+  function openShortcutsModal() {
+    closeAllPopovers();
+    recordingShortcutId = null;
+    renderShortcutsModal();
+    $("shortcuts-modal")?.classList.remove("hidden");
+  }
+
   document.addEventListener("keydown", (ev) => {
+    if (recordingShortcutId) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key === "Escape") {
+        recordingShortcutId = null;
+        renderShortcutsModal();
+        return;
+      }
+      const combo = eventToShortcut(ev);
+      if (!combo) return;
+      state.shortcuts[recordingShortcutId] = combo;
+      recordingShortcutId = null;
+      syncShortcutHints();
+      renderShortcutsModal();
+      persistSettings();
+      setStatus(`Shortcut updated to ${combo}`);
+      return;
+    }
+
     const tag = document.activeElement?.tagName;
     const inField = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    const combo = eventToShortcut(ev);
+    const sc = state.shortcuts;
+
     if (ev.ctrlKey && ev.key === "0") {
       ev.preventDefault();
       applyPanelZoom(lastHoveredPanel, 1.0);
-    } else if ((ev.ctrlKey && (ev.key === "k" || ev.key === "f")) || (!inField && !ev.ctrlKey && !ev.metaKey && !ev.altKey && ev.key === "/")) {
+    } else if (combo && combo === sc.togglePanel && (!inField || combo.includes("+"))) {
+      ev.preventDefault();
+      state.panelOpen = !state.panelOpen;
+      syncLayout();
+      if (state.panelOpen) renderAllPanes();
+      persistSettings();
+    } else if (((ev.ctrlKey || ev.metaKey) && (ev.key === "k" || ev.key === "f")) || (combo && combo === sc.search && (!inField || combo.includes("+")))) {
       ev.preventDefault();
       const s = $("search-input");
       s?.focus();
       s?.select();
-    } else if (!inField && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+    } else if (ev.key === "Escape") {
+      const openModal = document.querySelector(".modal-backdrop:not(.hidden)");
+      const openPop = document.querySelector(".visual-popover:not(.hidden), .plot-pop:not(.hidden)");
+      if (openModal) {
+        boundModals.forEach((close) => close());
+      } else if (openPop) {
+        closeAllPopovers();
+      } else if (!inField && state.selectedZs.length) {
+        $("clear-btn")?.click();
+        setStatus("Selection cleared");
+      }
+    } else if (combo && combo === sc.openShortcuts && (!inField || combo.includes("+"))) {
       ev.preventDefault();
-      const step = ev.key === "ArrowRight" ? 1 : -1;
-      const nextZ = ((state.inspectedZ - 1 + step + ELEMENTS.length) % ELEMENTS.length) + 1;
-      if (BY_Z[nextZ]) {
-        state.inspectedZ = nextZ;
-        onHoverElement(nextZ);
-        state.hoveredZ = null;
+      openShortcutsModal();
+    } else if (combo && combo === sc.toggleLog && (!inField || combo.includes("+"))) {
+      if (currentProp().type === "numeric") {
+        ev.preventDefault();
+        state.logScale = !state.logScale;
+        if ($("log-chk")) $("log-chk").checked = state.logScale;
+        renderAll();
+        persistSettings();
+        setStatus(state.logScale ? "Log10 scale enabled" : "Linear scale enabled");
+      }
+    } else if (combo && combo === sc.cycleViz && (!inField || combo.includes("+"))) {
+      if (currentProp().type === "numeric") {
+        ev.preventDefault();
+        $("quick-viz-btn")?.click();
+      }
+    } else if (!inField && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === "ArrowLeft" || ev.key === "ArrowRight" || ev.key === "ArrowUp" || ev.key === "ArrowDown")) {
+      ev.preventDefault();
+      const cur = BY_Z[state.inspectedZ] || BY_Z[1];
+      let nextElem = null;
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowRight") {
+        const step = ev.key === "ArrowRight" ? 1 : -1;
+        const nextZ = ((cur.z - 1 + step + ELEMENTS.length) % ELEMENTS.length) + 1;
+        nextElem = BY_Z[nextZ];
+      } else {
+        const dir = ev.key === "ArrowDown" ? 1 : -1;
+        const candidates = ELEMENTS
+          .filter((el) => el.col === cur.col && (dir > 0 ? el.row > cur.row : el.row < cur.row))
+          .sort((a, b) => Math.abs(a.row - cur.row) - Math.abs(b.row - cur.row));
+        if (candidates.length) {
+          nextElem = candidates[0];
+        } else {
+          // Nearest element in adjacent row if exact column is empty
+          const rowCands = ELEMENTS
+            .filter((el) => (dir > 0 ? el.row > cur.row : el.row < cur.row))
+            .sort((a, b) => (Math.abs(a.row - cur.row) - Math.abs(b.row - cur.row)) || (Math.abs(a.col - cur.col) - Math.abs(b.col - cur.col)));
+          if (rowCands.length) nextElem = rowCands[0];
+        }
+      }
+      if (nextElem) {
+        kbdFocusActive = true;
+        state.inspectedZ = nextElem.z;
+        renderPeriodicTable();
         renderAllPanes();
+        setStatus(`Z=${nextElem.z} ${nextElem.symbol} (${nextElem.name}) — Space to select`);
         persistSettings();
       }
+    } else if (!inField && tag !== "BUTTON" && !ev.ctrlKey && !ev.metaKey && !ev.altKey && (ev.key === " " || ev.key === "Enter")) {
+      ev.preventDefault();
+      if (BY_Z[state.inspectedZ]) toggleSelectElement(state.inspectedZ);
     }
   });
   // ---- Live Omnibox Search (Elements, Properties, Series, Blocks, Periods/Rows, Groups) ----
@@ -2721,11 +3476,46 @@
     return entries;
   })();
 
+  const SUB_DIGITS = "₀₁₂₃₄₅₆₇₈₉";
+  function parseChemicalFormula(raw) {
+    const clean = raw.trim().replace(/[-·\s]+/g, "");
+    if (!clean || clean.length < 2 || !/[A-Z]/.test(clean)) return null;
+    if (!/^(?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?)+$/.test(clean)) return null;
+    const re = /([A-Z][a-z]?)(\d+(?:\.\d+)?)?/g;
+    const counts = new Map();
+    let m, totalTokens = 0;
+    while ((m = re.exec(clean)) !== null) {
+      const el = BY_SYM[m[1]];
+      if (!el) return null;
+      const n = m[2] ? Number(m[2]) : 1;
+      counts.set(el.z, (counts.get(el.z) || 0) + n);
+      totalTokens++;
+    }
+    if (counts.size < 2 && totalTokens < 2) return null;
+    let mass = 0;
+    let massOk = true;
+    for (const [z, n] of counts.entries()) {
+      const aw = BY_Z[z]?.atomic_weight;
+      if (aw == null) { massOk = false; break; }
+      mass += aw * n;
+    }
+    const pretty = clean.replace(/\d/g, (d) => SUB_DIGITS[Number(d)]);
+    const syms = [...counts.keys()].map((z) => BY_Z[z].symbol).join(", ");
+    return {
+      zs: [...counts.keys()],
+      label: massOk ? `${pretty} · ${mass.toFixed(2)} g/mol (${syms})` : `${pretty} (${syms})`,
+    };
+  }
+
   function findSearchHits(raw) {
     const q = raw.trim().toLowerCase();
     if (!q) return [];
     const hits = [];
     const selSet = new Set(state.selectedZs);
+    const formula = parseChemicalFormula(raw);
+    if (formula) {
+      hits.push({ kind: "set", zs: formula.zs, label: formula.label, tag: "Formula" });
+    }
     const isNumQ = /^\d+$/.test(q);
     if (isNumQ) {
       const exact = BY_Z[Number(q)];
@@ -2806,6 +3596,13 @@
     positionFloatingPopover(searchInput, searchPop, w, false);
   }
 
+  function syncSearchHighlight() {
+    searchPop.querySelectorAll(".sr-item").forEach((el, i) => {
+      el.classList.toggle("active", i === searchIdx);
+      if (i === searchIdx) el.scrollIntoView({ block: "nearest" });
+    });
+  }
+
   searchInput.addEventListener("input", () => { searchIdx = 0; renderSearchDropdown(); });
   searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) renderSearchDropdown(); });
   searchInput.addEventListener("click", (ev) => ev.stopPropagation());
@@ -2814,11 +3611,11 @@
     if (ev.key === "ArrowDown" && searchHits.length) {
       ev.preventDefault();
       searchIdx = (searchIdx + 1) % searchHits.length;
-      renderSearchDropdown();
+      syncSearchHighlight();
     } else if (ev.key === "ArrowUp" && searchHits.length) {
       ev.preventDefault();
       searchIdx = (searchIdx - 1 + searchHits.length) % searchHits.length;
-      renderSearchDropdown();
+      syncSearchHighlight();
     } else if (ev.key === "Enter") {
       ev.preventDefault();
       if (!searchHits.length && searchInput.value.trim()) searchHits = findSearchHits(searchInput.value);
@@ -2842,22 +3639,81 @@
     }));
   });
 
-  $("split-toggle-btn").addEventListener("click", () => { state.splitOpen = !state.splitOpen; syncLayout(); renderAllPanes(); persistSettings(); });
+  $("split-toggle-btn").addEventListener("click", () => {
+    state.splitOpen = !state.splitOpen;
+    if (state.splitOpen && state.splitTab === state.activeTab) {
+      const hasExplore = Boolean(PROP_TO_EXPLORE[currentProp().key]);
+      if (hasExplore && state.activeTab !== "explore") state.splitTab = "explore";
+      else state.splitTab = state.activeTab === "inspector" ? "plots" : "inspector";
+    }
+    syncLayout();
+    renderAllPanes();
+    persistSettings();
+  });
   $("close-split-btn").addEventListener("click", () => { state.splitOpen = false; syncLayout(); persistSettings(); });
-  $("dock-toggle-btn").addEventListener("click", () => {
-    state.dockPosition = state.dockPosition === "bottom" ? "right" : "bottom";
-    state.panelSize = state.dockPosition === "bottom" ? 310 : 440;
+  const dockPop = $("dock-popover");
+  $("dock-toggle-btn").addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    const wasHidden = dockPop.classList.contains("hidden");
+    closeAllPopovers();
+    if (wasHidden) positionFloatingPopover($("dock-toggle-btn"), dockPop, 155, true);
+  });
+  dockPop?.addEventListener("click", (ev) => ev.stopPropagation());
+  dockPop?.querySelectorAll(".dock-opt-btn").forEach((b) => b.addEventListener("click", () => {
+    const next = b.dataset.dock;
+    if (["bottom", "right", "left"].includes(next)) {
+      state.dockPosition = next;
+      state.panelSize = next === "bottom" ? 310 : 440;
+      dockPop.classList.add("hidden");
+      syncLayout();
+      renderAllPanes();
+      persistSettings();
+    }
+  }));
+
+  const togglePanelOpen = () => {
+    state.panelOpen = !state.panelOpen;
+    syncLayout();
+    if (state.panelOpen) renderAllPanes();
+    persistSettings();
+  };
+  $("panel-toggle-btn")?.addEventListener("click", togglePanelOpen);
+  $("sel-badge")?.addEventListener("click", () => {
+    state.panelOpen = true;
+    if (state.selectedZs.length > 0 && state.activeTab === "inspector") {
+      state.activeTab = "plots";
+    }
+    syncLayout();
+    renderAllPanes();
+    persistSettings();
+  });
+  $("panel-hide-btn")?.addEventListener("click", () => {
+    state.panelOpen = false;
     syncLayout();
     persistSettings();
   });
 
   // Popovers & Modals
   const visualPop = $("visual-popover");
+  let activeSettingsTab = "display";
+  function setSettingsTab(tab) {
+    activeSettingsTab = tab;
+    recordingShortcutId = null;
+    document.querySelectorAll("#settings-tab-group .seg-btn").forEach((b) => b.classList.toggle("active", b.dataset.stab === tab));
+    document.querySelectorAll("#visual-popover .settings-tab-pane").forEach((p) => p.classList.toggle("hidden", p.dataset.stpane !== tab));
+    if (tab === "shortcuts") renderShortcutRows($("shortcuts-pop-list"));
+  }
+  document.querySelectorAll("#settings-tab-group .seg-btn").forEach((b) => {
+    b.addEventListener("click", () => setSettingsTab(b.dataset.stab));
+  });
   $("visual-btn").addEventListener("click", (ev) => {
     ev.stopPropagation();
     const wasHidden = visualPop.classList.contains("hidden");
     closeAllPopovers();
-    if (wasHidden) positionFloatingPopover($("visual-btn"), visualPop, 356, true);
+    if (wasHidden) {
+      setSettingsTab(activeSettingsTab);
+      positionFloatingPopover($("visual-btn"), visualPop, 356, true);
+    }
   });
   visualPop.addEventListener("click", (ev) => ev.stopPropagation());
   // Standardized PT Export Button -> Unified Tabbed Export Modal
@@ -3115,24 +3971,42 @@
   bindModal("export-img-modal", ["exp-close-btn", "exp-cancel-btn"]);
   bindModal("packs-modal", ["packs-close-btn"], clearGalleryPreview);
   bindModal("cols-modal", ["cols-close-btn"]);
-  bindModal("diag-modal", ["close-diag-modal-btn"]);
+  bindModal("diag-modal", ["close-diag-modal-btn"], () => {
+    expandedModalTab = null;
+    const mb = $("diag-modal-body");
+    if (mb?._diagRO) { mb._diagRO.disconnect(); mb._diagRO = null; }
+  });
   bindModal("sources-modal", ["close-sources-btn"]);
+  bindModal("shortcuts-modal", ["shortcuts-close-btn"], () => { recordingShortcutId = null; });
+
+  $("shortcuts-btn")?.addEventListener("click", openShortcutsModal);
+  $("status-shortcuts-btn")?.addEventListener("click", openShortcutsModal);
+  const resetShortcuts = () => {
+    state.shortcuts = { ...DEFAULT_SHORTCUTS };
+    recordingShortcutId = null;
+    syncShortcutHints();
+    renderShortcutsModal();
+    persistSettings();
+    setStatus("Keyboard shortcuts reset to defaults.");
+  };
+  $("shortcuts-reset-btn")?.addEventListener("click", resetShortcuts);
+  $("shortcuts-pop-reset")?.addEventListener("click", resetShortcuts);
 
   $("cols-default-btn").addEventListener("click", () => { state.tableCols = []; openColsModal(); renderAllPanes(); persistSettings(); });
   $("sources-btn").addEventListener("click", () => { closeAllPopovers(); renderSourcesModal(); $("sources-modal").classList.remove("hidden"); });
   $("copy-citations-btn").addEventListener("click", () => nativeCopy(REFERENCES.map((r) => `[${r.category}] ${r.citation} (${r.url})`).join("\n"), "Copied all data citations to clipboard."));
   $("request-dataset-btn").addEventListener("click", () => nativeOpenUrl("https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml"));
 
-  document.addEventListener("keydown", (ev) => {
-    if (ev.key === "Escape") {
-      closeAllPopovers();
-      boundModals.forEach((close) => close());
+  $("repo-btn")?.addEventListener("click", (ev) => {
+    if (IS_NATIVE_SHELL) {
+      ev.preventDefault();
+      nativeOpenUrl($("repo-btn").href);
     }
   });
 
   // Boot!
-  if (!IS_NATIVE_SHELL) $("repo-btn")?.classList.remove("hidden");
   initControls();
+  syncShortcutHints();
   applyTheme();
   renderAll();
 })();

@@ -65,26 +65,71 @@ def _find_icon_path() -> Optional[Path]:
     return None
 
 
+def _resolve_initial_theme(settings: Dict[str, Any]) -> tuple[bool, str]:
+    """Return (is_dark, bg_hex) for initial window/WebView paint before JS runs."""
+    tmode = str(settings.get("themeMode", "auto") or "auto")
+    if tmode == "dark":
+        return True, "#0B1220"
+    if tmode == "light":
+        return False, "#DFE4EC"
+    if tmode.startswith("custom:"):
+        name = tmode[7:]
+        custom = (settings.get("customThemes") or {}).get(name)
+        if isinstance(custom, dict):
+            is_dark = bool(custom.get("dark", True))
+            bg = (custom.get("vars") or {}).get("--bg") or ("#0B1220" if is_dark else "#DFE4EC")
+            return is_dark, str(bg)
+        # Known light built-in themes
+        is_light = any(k in name.lower() for k in ("light", "latte", "dawn"))
+        return (not is_light), ("#DFE4EC" if is_light else "#0B1220")
+    # "auto": probe GTK dark preference on Linux if available
+    if sys.platform.startswith("linux"):
+        try:
+            import gi
+            gi.require_version("Gtk", "3.0")
+            from gi.repository import Gtk  # type: ignore[import-untyped]
+            gs = Gtk.Settings.get_default()
+            if gs is not None:
+                prefer_dark = bool(gs.get_property("gtk-application-prefer-dark-theme"))
+                theme_name = str(gs.get_property("gtk-theme-name") or "").lower()
+                if prefer_dark or "dark" in theme_name:
+                    return True, "#0B1220"
+        except Exception:
+            pass
+    return False, "#DFE4EC"
+
+
 def build_app_html(
     settings_override: Optional[Dict[str, Any]] = None,
     theme_override: Optional[str] = None,
+    settings: Optional[Dict[str, Any]] = None,
 ) -> str:
     """Assemble a self-contained offline HTML document with embedded CSS, JS, and dataset."""
     elements, properties = load_element_database()
-    settings = load_settings()
+    cfg = dict(settings) if settings is not None else load_settings()
     if settings_override:
-        settings.update(settings_override)
+        cfg.update(settings_override)
     if theme_override and theme_override in ("auto", "light", "dark"):
-        settings["themeMode"] = theme_override
+        cfg["themeMode"] = theme_override
+
+    # Columnar encoding for elements cuts ~141 KB of repeated JSON keys
+    elem_cols: list[str] = []
+    col_seen: set[str] = set()
+    for e in elements:
+        for k in e:
+            if k not in col_seen:
+                col_seen.add(k)
+                elem_cols.append(k)
+    elem_rows = [[e.get(k) for k in elem_cols] for e in elements]
 
     bootstrap = {
         "version": __version__,
-        "elements": elements,
+        "elements": {"c": elem_cols, "r": elem_rows},
         "properties": properties,
         "colormaps": COLORMAP_STOPS,
         "references": DATA_REFERENCES,
         "propertySources": PROPERTY_SOURCE_MAP,
-        "settings": settings,
+        "settings": cfg,
         "platform": sys.platform,
     }
     # Escape </script> defensively
@@ -94,6 +139,16 @@ def build_app_html(
     css = _read_web_asset("style.css")
     diagrams_js = _read_web_asset("diagrams.js")
     js = _read_web_asset("app.js")
+
+    tmode = str(cfg.get("themeMode", "auto") or "auto")
+    if tmode != "auto":
+        is_dark, bg_hex = _resolve_initial_theme(cfg)
+        theme_attr = "dark" if is_dark else "light"
+        html_tpl = html_tpl.replace(
+            '<html lang="en">',
+            f'<html lang="en" data-theme="{theme_attr}" style="background:{bg_hex}">',
+            1,
+        )
 
     return (
         html_tpl
@@ -182,6 +237,13 @@ def _run_linux_webkit(html: str, settings: Dict[str, Any]) -> int:
     wk_settings.set_enable_developer_extras(False)
     wk_settings.set_enable_smooth_scrolling(True)
 
+    # Paint initial window & WebView with the resolved theme background to prevent white flash
+    _is_dark, init_bg = _resolve_initial_theme(settings)
+    rgba = Gdk.RGBA()
+    if rgba.parse(init_bg):
+        webview.set_background_color(rgba)
+        win.override_background_color(Gtk.StateFlags.NORMAL, rgba)
+
     # Suppress default browser context menu for native app feel
     webview.connect("context-menu", lambda *_args: True)
 
@@ -247,12 +309,14 @@ def _run_pywebview(html: str, settings: Dict[str, Any]) -> int:
 
     api = BridgeApi()
     win_w, win_h = _clamped_window_size(settings)
+    _is_dark, init_bg = _resolve_initial_theme(settings)
     win = webview.create_window(
         APP_TITLE,
         html=html,
         width=win_w,
         height=win_h,
         min_size=MIN_WINDOW_SIZE,
+        background_color=init_bg,
         js_api=api,
     )
     window_holder["win"] = win
@@ -289,7 +353,9 @@ def verify_native_backend() -> str:
 def launch_app(theme_override: Optional[str] = None) -> int:
     """Launch LitePT using the native OS WebView."""
     settings = load_settings()
-    html = build_app_html(theme_override=theme_override)
+    if theme_override and theme_override in ("auto", "light", "dark"):
+        settings["themeMode"] = theme_override
+    html = build_app_html(settings=settings)
 
     if sys.platform == "linux":
         try:

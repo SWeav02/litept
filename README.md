@@ -28,7 +28,7 @@
 
 <p>
   <strong>An ultra-lightweight, offline periodic table visualizer &amp; materials property explorer.</strong><br />
-  118 elements · 70+ elemental, structural &amp; solid-state properties · Tiny download · Works completely offline
+  118 elements · 67+ elemental, structural &amp; solid-state properties · Instant startup · Works completely offline
 </p>
 
 </div>
@@ -39,110 +39,38 @@
 
 <table>
   <tr>
-    <td align="center"><strong>Heatmap (Dark Mode)</strong> — Cohesive Energy</td>
-    <td align="center"><strong>Proportional Balls (Light Mode)</strong> — Ionic Radius</td>
+    <td align="center"><strong>Full Periodic Table</strong> — Covalent Radius</td>
+    <td align="center"><strong>Side Panel &amp; Interactive Plots</strong> — Cohesive Energy vs. Melting Point</td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/dark-mode.png" alt="LitePT Dark Mode Heatmap" /></td>
-    <td><img src="assets/screenshots/light-mode.png" alt="LitePT Light Mode Proportional Balls" /></td>
+    <td><img src="assets/screenshots/full-table.png" alt="LitePT Full Periodic Table View" /></td>
+    <td><img src="assets/screenshots/panel-mode.png" alt="LitePT Side Panel and Interactive Scatter Plot" /></td>
   </tr>
 </table>
 
 ---
 
-## Features
+## What It Does
 
-- **Tiny & Fast**: Minimal footprint (~50 KB on Linux, ~10–12 MB on Windows, ~10–14 MB on macOS) with instant startup and full offline support.
-- **Multiple Visualization Modes**: Switch between **Heatmap** (perceptual colormap fill), **Balls** (area-proportional spheres scaled by magnitude), and **Color + Size** (hybrid), with optional **Log10** scaling, **adjustable percentile outlier clipping**, and **Subset Rescaling**.
-- **100+ Physical, Chemical & Nuclear Data Series**: Organized into clean parameterized properties covering ionic/crystal/covalent/vdW/atomic radii, melting/boiling/critical points, 1st–6th ionization energies, electronegativity scales, oxidation states, standard reduction potentials ($E^\circ$), effective nuclear charge ($Z_{\text{eff}}$), elastic moduli, Mohs hardness, superconducting $T_c$, X-ray $K\alpha_1/L\alpha_1$ lines, NMR activity, neutron cross-sections, space groups, and supply/pricing metrics.
-- **Remembers Your Session**: Automatically restores your last selected property, colormap, visualization mode, clipping range, selected elements, theme, and window size.
-- **Side-by-Side Comparison, Citations & CSV Export**: Quick-select element groups, sortable comparison table, searchable Element Inspector, built-in **`ⓘ Sources`** citations modal, and one-click CSV copy/export.
+- **Full-Screen Periodic Table Visualization**: Cycle between **Heatmap**, **Proportional Size** (spheres, circles, squares, bars, diamonds), and **Color + Size** modes, with Log10 scaling, interactive colorbar range clipping, and clickable Group/Period/Series headers.
+- **67+ Properties with Live Unit Conversion**: Explore atomic/ionic/covalent radii, melting/boiling points, ionization energies, electronegativity scales, elastic moduli, superconducting $T_c$, space groups, X-ray lines, NMR activity, neutron cross-sections, and supply/pricing metrics—with one-click unit switching (`K / °C / °F`, `GPa / MPa / kbar / Mpsi`, `eV / kJ·mol⁻¹ / kcal·mol⁻¹`, `pm / Å / nm`).
+- **Collapsible Dock Panel (Left, Right, or Bottom)**: Toggle the workspace panel (`Ctrl+J`) for an **Element Inspector** (clickable properties with range sparkbars), **Interactive Plots** (Bar, X vs. Y Scatter, Periodic Trend, Histogram, Group Box Plot with box-zoom, pan, wheel-zoom, and full-screen expand), **Comparison Table**, and **Thermodynamic Models** (Pourbaix $E\text{–pH}$, $P\text{–}T$ Phase, Vapor Pressure, Debye $C_v(T)$, and Hume–Rothery/Miedema Alloy Phase diagrams).
+- **Smart Omnibox & Formula Search**: Press `/` to search elements, properties, groups, or periods—or type chemical formulas like `Fe2O3`, `LiCoO2`, or `Ti6Al4V` to compute molar mass and select constituent elements in one step.
+- **Offline, Tiny & Customizable**: ~50 KB on Linux (~10–14 MB standalone on Windows/macOS), built-in dark/light/custom themes & scientific colormaps, customizable keyboard shortcuts (`?`), primary literature citations (`ⓘ Sources`), and SVG/PNG/CSV export.
 
 ---
 
 ## Install
 
-Use **LitePT** directly in your browser at [**sweav02.github.io/litept**](https://sweav02.github.io/litept/), or download the offline desktop package for your OS from the [**Releases page**](https://github.com/SWeav02/litept/releases/latest).
+Use **LitePT** directly in your browser at [**sweav02.github.io/litept**](https://sweav02.github.io/litept/), or download the offline desktop app from the [**Releases page**](https://github.com/SWeav02/litept/releases/latest):
 
-### Debian / Ubuntu (`.deb`, ~50 KB)
-
-```bash
-sudo apt install ./litept_*_all.deb
-```
-
-### Fedora / RHEL (`.rpm`, ~50 KB)
-
-```bash
-sudo dnf install ./litept-*.noarch.rpm
-```
-
-### Arch Linux (`.pkg.tar.zst`, ~50 KB)
-
-```bash
-sudo pacman -U ./litept-*.pkg.tar.zst
-```
-
-### macOS (`.dmg`, ~10–14 MB)
-
-1. Download `litept-<version>-macos.dmg` from the [latest release](https://github.com/SWeav02/litept/releases/latest).
-2. Open the `.dmg` and drag **LitePT** into **Applications**.
-3. On first launch, right-click **LitePT → Open** if prompted by Gatekeeper.
-
-### Windows (`.exe`, ~10–12 MB)
-
-1. Download `litept-<version>-windows-setup.exe` from the [latest release](https://github.com/SWeav02/litept/releases/latest).
-2. Run the installer (per-user install by default; no admin prompt required).
-3. Launch **LitePT** from the Start Menu.
-
-### Run from Source
-
-```bash
-# Linux
-PYTHONPATH=src python3 -m litept
-
-# Windows / macOS
-pip install pywebview
-python3 -m litept
-```
+- **Debian / Ubuntu** (`.deb`, ~50 KB): `sudo apt install ./litept_*_all.deb`
+- **Fedora / RHEL** (`.rpm`, ~50 KB): `sudo dnf install ./litept-*.noarch.rpm`
+- **Arch Linux** (`.pkg.tar.zst`, ~50 KB): `sudo pacman -U ./litept-*.pkg.tar.zst`
+- **macOS** (`.dmg`, ~10–14 MB): Open the `.dmg` and drag **LitePT** into **Applications** (right-click → Open on first launch).
+- **Windows** (`.exe`, ~10–12 MB): Run `litept-<version>-windows-setup.exe` (per-user install; no admin prompt required).
+- **From Source**: `PYTHONPATH=src python3 -m litept` (on Windows/macOS, `pip install pywebview` first).
 
 ---
 
-## Uninstall
-
-- **Debian / Ubuntu**: `sudo apt remove litept`
-- **Fedora / RHEL**: `sudo dnf remove litept`
-- **Arch Linux**: `sudo pacman -R litept`
-- **macOS**: Drag **LitePT** from **Applications** to the Trash.
-- **Windows**: Open **Settings → Apps → Installed Apps → LitePT → Uninstall** (or use **Uninstall LitePT** in the Start Menu).
-
----
-
-## Usage
-
-Launch **LitePT** from your application menu / Launchpad / Start Menu, or from a terminal:
-
-```bash
-litept                  # Launch and restore your previous session
-litept --theme dark     # Force dark mode for this session
-litept --theme light    # Force light mode for this session
-litept --version        # Show installed version
-litept --self-test      # Run a quick startup and data integrity check
-```
-
----
-
-## Requesting Additional Datasets
-
-Missing a physical, spectroscopic, or materials property? Submit a request with a primary scientific reference using the [**Dataset Request template**](https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml) (also accessible inside the app via **`ⓘ Sources → + Request Dataset`**).
-
----
-
-## Disclaimer
-
-This application and its packaging were built with the assistance of **Gemini Neon**. While elemental and solid-state values are compiled from standard scientific reference tables (see **`ⓘ Sources`** in the app), please verify critical values against primary literature before use in safety-critical or publication work.
-
----
-
-## License
-
-Released under the [MIT License](LICENSE). See the in-app **`ⓘ Sources`** modal for full scientific citations of all elemental, solid-state, and crystallographic datasets.
+*Missing a property? Submit a [Dataset Request](https://github.com/SWeav02/litept/issues/new?template=dataset-request.yml). Released under the [MIT License](LICENSE); full scientific citations are available inside the app via **`ⓘ Sources`**. Verify critical values against primary literature before safety-critical or publication use.*
