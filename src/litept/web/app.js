@@ -4752,6 +4752,13 @@
     }
   });
 
+  $("kofi-btn")?.addEventListener("click", (ev) => {
+    if (IS_NATIVE_SHELL) {
+      ev.preventDefault();
+      nativeOpenUrl($("kofi-btn").href);
+    }
+  });
+
   // ---- Modern App Preferences (Font, Safe Scale, Precision, Contrast, Motion, Reset) ----
   const FONT_STACKS = {
     system: '"Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif',
