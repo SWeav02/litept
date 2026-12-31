@@ -1099,7 +1099,8 @@
       if (parts.length >= 3 && /^(3d(10|¹⁰)|4d(10|¹⁰)|5d(10|¹⁰)|6d(10|¹⁰))$/.test(parts[0])) parts.shift();
       s = parts.join(" ");
     }
-    return s.replace(/(\d+)([spdfg])(\d*)/g, (_, n, sub, cnt) => {
+    return s.replace(/(\d+)([spdfg])([⁰¹²³⁴⁵⁶⁷⁸⁹]+|\d*)/g, (_, n, sub, cnt) => {
+      if (cnt && /^[⁰¹²³⁴⁵⁶⁷⁸⁹]+$/.test(cnt)) return `${n}${sub}${cnt}`;
       const num = cnt || "1";
       const sup = num.split("").map((ch) => SUP_DIGITS[Number(ch)] ?? ch).join("");
       return `${n}${sub}${sup}`;
